@@ -346,3 +346,56 @@ describe('reservations page: turnus chain above the calendar', () => {
     expectNodes(['Teď: Petr', 'Další: Jana, příjezd 10. 6.', 'Pak: Eva, příjezd 25. 6.'])
   })
 })
+
+// #759: jedna navigace měsíce nad mřížkou, bez čipů statistik, řetězec na desktopu v panelu a na mobilu v kartě kalendáře.
+describe('reservations page: one month navigation, chain line placement', () => {
+  const desktop = () => vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(min-width: 1024px)', media: query, addEventListener: () => {}, removeEventListener: () => {},
+  }))
+  afterEach(() => vi.unstubAllGlobals())
+  const chain = () => screen.getByRole('list', { name: 'Kdo je na chatě teď a kdo přijede' })
+  const precedes = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+  it('has a single month navigation above the grid; the "Měsíc" tab follows the month picked in the grid', async () => {
+    const july = { ...stay, id: 'r-7', purpose: 'Prázdniny', from: '2030-07-05', to: '2030-07-08' }
+    const user = renderPage('/reservations', [stay, july])
+    const panel = await findPanel()
+
+    expect(screen.getAllByRole('button', { name: 'Předchozí měsíc' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'Další měsíc' })).toHaveLength(1)
+    expect(panel).not.toContainElement(screen.getByRole('button', { name: 'Další měsíc' }))
+    expect(within(panel).getByRole('button', { name: 'Měsíc' })).toBeInTheDocument()
+    expect(within(panel).queryByText('Červen 2030')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Další měsíc' }))
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Červenec 2030' })).toBeInTheDocument()
+    expect(within(panel).getByText('Prázdniny')).toBeInTheDocument()
+    expect(within(panel).queryByText('Víkend')).toBeNull()
+  })
+
+  it('shows no stat chips in the calendar header', async () => {
+    renderPage()
+    await findPanel()
+
+    expect(screen.queryByText(/Obsazeno|Volné víkendy/)).toBeNull()
+  })
+
+  it('on a wide desktop the chain is a line at the top of the side panel, above the list', async () => {
+    desktop()
+    renderPage()
+    const panel = await findPanel()
+
+    expect(panel).toContainElement(chain())
+    expect(precedes(chain(), within(panel).getByTestId('reservation-list-item'))).toBe(true)
+  })
+
+  it('on mobile the chain is a line inside the calendar card above the grid, not in the panel', async () => {
+    renderPage()
+    const panel = await findPanel()
+
+    expect(panel).not.toContainElement(chain())
+    expect(chain().closest('[data-testid="calendar-card"]')).toContainElement(calendarHeading())
+    expect(precedes(chain(), calendarHeading())).toBe(true)
+  })
+})

@@ -59,7 +59,7 @@ describe('reservations page per DESIGN.md (#460)', () => {
 
     const [h1, ...rest] = screen.getAllByRole('heading', { level: 1 })
     expect(rest).toHaveLength(0)
-    expect(h1).toHaveTextContent('Rezervace')
+    expect(h1).toHaveTextContent('Kalendář')
     expect(within(h1.closest('header') as HTMLElement).getByRole('button', { name: 'Nová rezervace' })).toBeInTheDocument()
   })
 

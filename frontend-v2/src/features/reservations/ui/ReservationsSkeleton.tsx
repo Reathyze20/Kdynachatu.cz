@@ -22,11 +22,6 @@ export function ReservationsSkeleton() {
       <div className={styles.skeletonCalendarCard}>
         <div className={styles.skeletonHeaderBar}>
           <div className={styles.skeletonNavBlock} />
-          <div className={styles.skeletonStatsBlock}>
-            <div className={styles.skeletonStatPill} />
-            <div className={styles.skeletonStatPill} />
-            <div className={styles.skeletonStatPill} />
-          </div>
         </div>
         <div className={styles.skeletonGrid}>
           {Array.from({ length: 42 }, (_, i) => (

@@ -24,7 +24,7 @@ function renderList() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={qc}>
-      <ReservationList reservations={stays} month={5} year={2030} onMonthChange={vi.fn()} onShowDetail={onShowDetail} />
+      <ReservationList reservations={stays} month={5} year={2030} onShowDetail={onShowDetail} />
     </QueryClientProvider>,
   )
   return { user: userEvent.setup(), onShowDetail }

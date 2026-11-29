@@ -15,10 +15,18 @@
   min-height: 0;
 }
 
-/* Když se kalendář do výšky okna nevejde, posouvá se stránka – nic se neořezává (#505). */
+/* Když se kalendář do výšky okna nevejde, posouvá se stránka – nic se neořezává (#505).
+   Na nízkém notebooku (výška do 800 px) shell výšku okna nedrží, proto ji stránka drží sama:
+   100dvh bez horního odsazení #page-container a spodního .app-shell-body (2 × 20 px, layout.css, #759). */
 @media (min-width: 1024px) {
   .page {
     overflow-y: auto;
+    min-height: calc(100dvh - 40px);
+  }
+
+  /* Panel nenatahuje dvousloupcový rám: má výšku řádku a jeho seznam scrolluje uvnitř (#759). */
+  .listContainer {
+    contain: size;
   }
 }
 
@@ -859,14 +867,6 @@ button.btnReset {
 }
 .monthNavChevronOpen {
   transform: rotate(180deg);
-}
-
-/* ── Stats Section ─────────────────────────────────────────────────── */
-
-.statsSection {
-  margin-top: 8px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid #e2e8f0;
 }
 
 .statPillRow {
@@ -1711,18 +1711,6 @@ button.btnReset {
   composes: skeleton;
   width: 200px;
   height: 32px;
-}
-
-.skeletonStatsBlock {
-  display: flex;
-  gap: var(--space-sm);
-}
-
-.skeletonStatPill {
-  composes: skeleton;
-  width: 90px;
-  height: 28px;
-  border-radius: var(--radius-full);
 }
 
 .skeletonGrid {
