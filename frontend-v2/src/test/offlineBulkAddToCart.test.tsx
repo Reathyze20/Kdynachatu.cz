@@ -45,10 +45,13 @@ afterEach(() => {
 describe('Vše do nákupu offline (#735)', () => {
   it('zařadí všechny zásoby do fronty a ohlásí to jedním souhrnným toastem', async () => {
     const { qc, result } = renderBulkAdd()
+    const invalidate = vi.spyOn(qc, 'invalidateQueries')
 
     result.current.mutate({ items: pantry, target: { list } })
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    // Načítání bez připojení by přidalo druhý toast „Chyba připojení“; data obnoví odeslání fronty
+    expect(invalidate).not.toHaveBeenCalled()
     expect(getQueueLength()).toBe(2)
     expect(vi.mocked(showToast).mock.calls).toEqual([
       [{ title: 'Uloženo do fronty', detail: 'Jsi offline. 2 zásoby se přidají do seznamu „Víkend“ po obnovení připojení.' }, 'info'],
@@ -57,6 +60,7 @@ describe('Vše do nákupu offline (#735)', () => {
   })
 
   it('zásobu, která se do plné fronty nevešla, nehlásí jako přidanou a řekne její jméno', async () => {
+    // Fronta má limit 100 změn: po 99 čekajících se vejde jen první zásoba
     for (let i = 0; i < 99; i += 1) {
       enqueueMutation({ method: 'post', url: `/notes/n-${i}`, data: {}, headers: {} } as InternalAxiosRequestConfig)
     }

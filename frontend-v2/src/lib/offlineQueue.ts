@@ -182,16 +182,18 @@ export function isQueuedOffline(err: unknown): boolean {
   return typeof err === 'object' && err !== null && (err as { queuedOffline?: boolean }).queuedOffline === true
 }
 
-/** URL requestů, u kterých výsledek bez připojení ohlásí volající sám (hromadné akce, #735) */
-const quietUrls = new Set<string>()
+/** URL requestů, u kterých výsledek bez připojení ohlásí volající sám (#735) → počet běžících, aby si dvě překrývající se akce ticho nezrušily */
+const quietUrls = new Map<string, number>()
 
 /** Pošle request na `url`; bez připojení k němu interceptor nedá toast, volající ohlásí souhrn sám (#735). */
 export async function withoutOfflineToast<T>(url: string, send: () => Promise<T>): Promise<T> {
-  quietUrls.add(url)
+  quietUrls.set(url, (quietUrls.get(url) ?? 0) + 1)
   try {
     return await send()
   } finally {
-    quietUrls.delete(url)
+    const left = (quietUrls.get(url) ?? 1) - 1
+    if (left > 0) quietUrls.set(url, left)
+    else quietUrls.delete(url)
   }
 }
 

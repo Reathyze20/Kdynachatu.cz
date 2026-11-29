@@ -183,6 +183,9 @@ export function useBulkAddToCart() {
       if (isQueuedOffline(err)) showToast(`Seznam „${targetName(target)}“ se založí po připojení. Zásoby do něj pak přidej znovu.`, 'info')
       else handleMutationError('Zásoby se nepodařilo přidat do nákupu')(err)
     },
-    onSettled: () => refreshCart(qc),
+    // Něco čeká ve frontě = bez připojení; data obnoví až odeslání fronty, ne načtení s chybovým toastem
+    onSettled: result => {
+      if (!result?.queued) refreshCart(qc)
+    },
   })
 }
