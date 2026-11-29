@@ -27,7 +27,6 @@ import { showToast } from "@/lib/toast";
 import { useAuth } from "@/context/AuthContext";
 import { FeatureErrorFallback } from "@/components/shared/FeatureErrorFallback";
 import { Modal } from "@/components/shared/Modal";
-import { Card } from "@/components/shared/Card";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { TwoColumnLayout } from "@/components/layout/TwoColumnLayout";
@@ -229,10 +228,14 @@ export function ReservationsPage() {
   };
 
   // Hlavička je ve všech stavech, ať má stránka vždy jediné h1 (DESIGN.md §7).
+  // Bez vlastní karty, ať měsíční mřížce zůstane výška okna (#209). Na mobilu stránka
+  // nemá boční odsazení, proto px-4 jako uvnitř karet.
   const header = (
-    <Card className="shrink-0">
-      <PageHeader title="Rezervace" primaryAction={{ label: "Nová rezervace", icon: Plus, onClick: () => openNewBooking() }} />
-    </Card>
+    <PageHeader
+      className="shrink-0 px-4 md:px-0"
+      title="Rezervace"
+      primaryAction={{ label: "Nová rezervace", icon: Plus, onClick: () => openNewBooking() }}
+    />
   );
   const pageClass = `${styles.page} gap-4 md:gap-6`;
 
