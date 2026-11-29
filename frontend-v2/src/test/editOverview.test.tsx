@@ -264,7 +264,7 @@ describe('host (#686)', () => {
 
 // Přesouvání bloků šipkami a přetažením (#771). jsdom nemá matchMedia = pod 1024 px, jeden seznam levý + pravý.
 describe('přesouvání bloků v režimu úprav (#771)', () => {
-  const order = () => screen.getAllByRole('button', { name: /^Přesunout blok / }).map((handle) => handle.getAttribute('aria-label')?.slice(15))
+  const order = () => screen.getAllByRole('button', { name: /^Přesunout blok / }).map((handle) => handle.getAttribute('aria-label')?.replace('Přesunout blok ', ''))
   const button = (name: string) => screen.getByRole('button', { name })
 
   it('šipka posune blok i přes hranici sloupců, uloží rozložení hned, oznámí přesun a drží fokus', async () => {
@@ -274,7 +274,6 @@ describe('přesouvání bloků v režimu úprav (#771)', () => {
     expect(order()).toEqual(['Na chatě teď', 'Důležité', 'Nástěnka'])
     expect(button('Posunout blok Na chatě teď nahoru')).toBeDisabled()
     expect(button('Posunout blok Nástěnka dolů')).toBeDisabled()
-
     fireEvent.click(button('Posunout blok Důležité dolů'))
     // PATCH v tomhle testu nikdy neodpoví: nové pořadí se ukáže bez čekání na server
     await waitFor(() => expect(order()).toEqual(['Na chatě teď', 'Nástěnka', 'Důležité']))
@@ -283,7 +282,6 @@ describe('přesouvání bloků v režimu úprav (#771)', () => {
     expect(screen.getByText('Blok Důležité přesunut, pozice 3 z 3.')).toBeInTheDocument()
     // Na poslední pozici je ↓ zakázaná, fokus proto přejde na úchyt
     await waitFor(() => expect(button('Přesunout blok Důležité')).toHaveFocus())
-
     fireEvent.click(button('Posunout blok Na chatě teď dolů'))
     await waitFor(() => expect(order()[0]).toBe('Nástěnka'))
     await waitFor(() => expect(button('Posunout blok Na chatě teď dolů')).toHaveFocus())
@@ -298,7 +296,6 @@ describe('přesouvání bloků v režimu úprav (#771)', () => {
     await openEditMode()
     fireEvent.click(button('Posunout blok Na chatě teď dolů'))
     await waitFor(() => expect(order()[0]).toBe('Důležité'))
-
     reject(Object.assign(new Error('Request failed with status code 500'), { response: { status: 500, data: { message: 'Chyba serveru' } } }))
     expect(await screen.findByTestId('toast')).toHaveTextContent('Nastavení Přehledu se nepodařilo uložit')
     await waitFor(() => expect(order()[0]).toBe('Na chatě teď'))
@@ -312,7 +309,6 @@ describe('přesouvání bloků v režimu úprav (#771)', () => {
     expect(screen.getByText('Přetáhni sem blok')).toBeInTheDocument()
     const handle = button('Přesunout blok Důležité')
     expect(document.getElementById(handle.getAttribute('aria-describedby') ?? '')).toHaveTextContent(/mezerníkem.*Esc/)
-
     fireEvent.keyDown(handle, { code: 'Space' })
     // Po zvednutí hlásí, nad čím blok je (jsdom nemá rozměry, cíl proto může být kterýkoli blok)
     expect(await screen.findByText(/^Blok Důležité (zvednut|je nad blokem)/)).toBeInTheDocument()

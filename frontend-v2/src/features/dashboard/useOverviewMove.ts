@@ -22,10 +22,14 @@ const screenReaderInstructions = {
 /** Stav přesouvání pro DashboardPage: rozložení i během tažení, šipky a vlastnosti pro DndContext. */
 export function useOverviewMove(layout: DashboardLayout, visible: (id: DashboardBlockId) => boolean, single: boolean) {
   const update = useUpdateDashboardPrefs();
-  const [drag, setDrag] = useState<{ id: DashboardBlockId; layout: DashboardLayout } | null>(null);
+  // `id: null` = blok je puštěný a čeká, až optimistický zápis dorazí do cache (jinak by na okamžik skočil zpět)
+  const [drag, setDrag] = useState<{ id: DashboardBlockId | null; layout: DashboardLayout } | null>(null);
   const [message, setMessage] = useState("");
   const focusAfterMove = useRef<{ id: DashboardBlockId; arrow: "up" | "down" } | null>(null);
-  const current = drag?.layout ?? layout;
+  const settled = !drag || (drag.id === null && (layoutKey(layout) === layoutKey(drag.layout) || update.isError));
+  const current = settled ? layout : drag.layout;
+  // Po dopadu zahodí rozpracované rozložení, ať nepřebije pozdější změny (šipky, skrytí, Obnovit výchozí)
+  useEffect(() => { if (drag && settled) setDrag(null); }, [drag, settled]);
   const options = { single, visible };
   const announce = (next: DashboardLayout, id: DashboardBlockId) => moveAnnouncement(BLOCK_LABELS[id], blockPosition(next, id, options), single);
   const save = (next: DashboardLayout) => update.mutate({ layout: next });
@@ -62,25 +66,26 @@ export function useOverviewMove(layout: DashboardLayout, visible: (id: Dashboard
     onDragOver: ({ active, over }) => (over && over.id !== active.id
       ? `Blok ${label(active.id)} je nad ${isColumn(over.id) ? `${over.id === "left" ? "levým" : "pravým"} sloupcem` : `blokem ${label(over.id)}`}.`
       : undefined),
-    onDragEnd: ({ active, over }) => announce(dropped(active.id, over?.id), active.id as DashboardBlockId),
+    onDragEnd: ({ active, over }) => (over ? announce(dropped(active.id, over.id), active.id as DashboardBlockId) : `Přesun bloku ${label(active.id)} zrušen.`),
     onDragCancel: ({ active }) => `Přesun bloku ${label(active.id)} zrušen.`,
   };
   const dnd: DndContextProps = {
     sensors,
-    // Doporučení @dnd-kit pro víc sloupců: najde i prázdný sloupec
-    collisionDetection: closestCorners,
+    collisionDetection: closestCorners, // doporučení @dnd-kit pro víc sloupců, najde i prázdný sloupec
     accessibility: { announcements, screenReaderInstructions },
-    onDragStart: ({ active }) => setDrag({ id: active.id as DashboardBlockId, layout }),
+    onDragStart: ({ active }) => setDrag({ id: active.id as DashboardBlockId, layout: current }),
     // Do druhého sloupce blok přejde už během tažení, ať je vidět, kam dopadne; v rámci sloupce řadí @dnd-kit sám
     onDragOver: ({ over }) => setDrag((prev) => {
       const to = target(over?.id);
-      if (!prev || !to || (isColumn(to) ? to : columnOf(prev.layout, to)) === columnOf(prev.layout, prev.id)) return prev;
+      if (!prev?.id || !to || (isColumn(to) ? to : columnOf(prev.layout, to)) === columnOf(prev.layout, prev.id)) return prev;
       return { ...prev, layout: dropBlock(prev.layout, prev.id, to, visible) ?? prev.layout };
     }),
+    // Puštění mimo cíl přesun zruší
     onDragEnd: ({ active, over }) => {
       const next = dropped(active.id, over?.id);
-      setDrag(null);
-      if (layoutKey(next) !== layoutKey(layout)) save(next);
+      const changed = !!over && layoutKey(next) !== layoutKey(layout);
+      if (changed) save(next);
+      setDrag(changed ? { id: null, layout: next } : null);
     },
     onDragCancel: () => setDrag(null),
   };

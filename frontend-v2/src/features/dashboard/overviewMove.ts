@@ -5,7 +5,7 @@
 import type { DashboardBlockId, DashboardLayout } from "@/api/auth";
 
 export type Column = keyof DashboardLayout;
-export const COLUMNS: readonly Column[] = ["left", "right"];
+const COLUMNS: readonly Column[] = ["left", "right"];
 export const isColumn = (id: unknown): id is Column => id === "left" || id === "right";
 
 interface MoveOptions {
@@ -63,10 +63,10 @@ export function blockPosition(layout: DashboardLayout, id: DashboardBlockId, opt
 }
 
 /** „z“ / „ze“ podle výslovnosti počtu (ze dvou, ze čtyř, ze šesti, ze sedmi); bloků je nejvýš sedm. */
-const from = (count: number) => ([2, 4, 6, 7].includes(count) ? "ze" : "z");
+const preposition = (count: number) => ([2, 4, 6, 7].includes(count) ? "ze" : "z");
 
 /** Oznámení pro čtečku po přesunu, např. „Blok Počasí na pobyt přesunut, pravý sloupec, pozice 2 ze 4.“ */
 export function moveAnnouncement(label: string, { column, index, count }: ReturnType<typeof blockPosition>, single: boolean): string {
   const where = single ? "" : `${column === "left" ? "levý" : "pravý"} sloupec, `;
-  return `Blok ${label} přesunut, ${where}pozice ${index + 1} ${from(count)} ${count}.`;
+  return `Blok ${label} přesunut, ${where}pozice ${index + 1} ${preposition(count)} ${count}.`;
 }

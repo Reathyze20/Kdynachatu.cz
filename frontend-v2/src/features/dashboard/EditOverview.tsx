@@ -73,6 +73,7 @@ export function EditableBlock({ id, move, children }: { id: DashboardBlockId; mo
   const headingId = useId();
   const update = useUpdateDashboardPrefs();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
+  const reduceMotion = useReducedMotion();
   const label = BLOCK_LABELS[id];
   const arrow = (by: -1 | 1) => (
     <Button variant="ghost" size="icon" aria-label={`Posunout blok ${label} ${by < 0 ? "nahoru" : "dolů"}`} data-move={by < 0 ? "up" : "down"} disabled={!move.canStep(id, by)} onClick={() => move.step(id, by)}>
@@ -81,7 +82,7 @@ export function EditableBlock({ id, move, children }: { id: DashboardBlockId; mo
   );
   return (
     // Posun od @dnd-kit jde jen inline stylem; tažený blok zůstane vybledlý na místě dopadu s čárou nad sebou
-    <Card as="section" flush ref={setNodeRef} data-block={id} aria-labelledby={headingId} style={{ transform: CSS.Translate.toString(transform), transition }}
+    <Card as="section" flush ref={setNodeRef} data-block={id} aria-labelledby={headingId} style={{ transform: CSS.Translate.toString(transform), transition: reduceMotion ? undefined : transition }}
       className={cn("relative p-2", isDragging && "before:absolute before:inset-x-3 before:-top-2 before:h-1 before:rounded-full before:bg-primary [&>*]:opacity-40")}>
       <div className="flex select-none items-center gap-1">
         {/* Podržet a táhnout; touch-manipulation nechá prohlížeč stránku posouvat, dokud se blok nezvedne */}
@@ -89,8 +90,7 @@ export function EditableBlock({ id, move, children }: { id: DashboardBlockId; mo
           <GripVertical aria-hidden="true" />
         </Button>
         <h2 id={headingId} className="min-w-0 flex-1 truncate text-card-title text-(--text-main)">{label}</h2>
-        {arrow(-1)}
-        {arrow(1)}
+        {arrow(-1)}{arrow(1)}
         {isFixedBlock(id) ? (
           <span role="img" aria-label="Vždy vidět, nejde skrýt" title="Vždy vidět, nejde skrýt" className="grid size-(--touch-target-min) place-items-center text-(--text-muted)">
             <Lock size={20} aria-hidden="true" />
@@ -155,7 +155,7 @@ export function EditColumn({ column, ids, move, children }: { column: Column; id
   const active = !!move.dragging && ids.includes(move.dragging);
   return (
     <SortableContext id={column} items={ids} strategy={verticalListSortingStrategy}>
-      <div ref={setNodeRef} className={cn("flex min-h-30 flex-col gap-3 rounded-3xl outline-2 outline-offset-4 outline-transparent outline-dashed lg:gap-2.5", active && "bg-accent outline-primary")}>
+      <div ref={setNodeRef} className={cn("flex min-h-30 flex-col gap-3 rounded-3xl outline-2 outline-offset-4 outline-transparent outline-dashed", active && "bg-accent outline-primary")}>
         {children}
         {ids.length === 0 && <p className="grid min-h-30 place-items-center rounded-2xl border-2 border-dashed border-rule-soft text-meta text-(--text-muted)">Přetáhni sem blok</p>}
       </div>
