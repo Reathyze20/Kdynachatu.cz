@@ -145,10 +145,9 @@
 
 /* ── Base container ──────────────────────────────────────────────────── */
 
+/* Šířku a zarovnání drží rám (.app-shell-body, #763); vlastní strop by Přehled v rámu centroval. */
 .nordic-dashboard {
   width: 100%;
-  max-width: 1440px;
-  margin: 0 auto;
   min-height: 0;
   padding: 8px;
   flex-grow: 1;

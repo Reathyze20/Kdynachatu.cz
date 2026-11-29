@@ -136,20 +136,36 @@ function declarationsAt(css: string, selector: string, width: number): Map<strin
 const sumPxIgnoringEnv = (value: string) =>
   [...value.replace(/env\([^)]*\)/g, '').matchAll(/(\d+(?:\.\d+)?)px/g)].reduce((sum, m) => sum + Number(m[1]), 0)
 
-/** Výsledné odsazení (hodnoty jako v CSS) podle `padding` a `padding-*` (poslední vyhrává). */
-function paddingAt(css: string, selector: string, width: number): Record<Side, string> {
-  const padding: Record<Side, string> = { top: '0', right: '0', bottom: '0', left: '0' }
-  for (const [prop, value] of declarationsAt(css, selector, width)) {
-    if (prop === 'padding') {
-      const [t, r = t, b = t, l = r] = value.split(/\s+(?![^(]*\))/)
-      Object.assign(padding, { top: t, right: r, bottom: b, left: l })
-    } else {
-      const side = SIDES.find((s) => prop === `padding-${s}`)
-      if (side) padding[side] = value
+/** Výsledné strany `margin` / `padding` (hodnoty jako v CSS): zkratka, `-top`…`-left` i `-inline(-start)`,
+ *  v pořadí deklarací (poslední vyhrává). */
+function boxAt(css: string, selector: string, width: number, box: 'margin' | 'padding'): Record<Side, string> {
+  const sides: Record<Side, string> = { top: '0', right: '0', bottom: '0', left: '0' }
+  for (const rule of rulesAt(css, selector, width)) {
+    for (const decl of rule.body.split(';')) {
+      const i = decl.indexOf(':')
+      if (i < 0) continue
+      const prop = decl.slice(0, i).trim()
+      const value = decl.slice(i + 1).replace('!important', '').trim()
+      const values = () => value.split(/\s+(?![^(]*\))/)
+      if (prop === box) {
+        const [t, r = t, b = t, l = r] = values()
+        Object.assign(sides, { top: t, right: r, bottom: b, left: l })
+      } else if (prop === `${box}-inline`) {
+        const [start, end = start] = values()
+        Object.assign(sides, { left: start, right: end })
+      } else if (prop === `${box}-inline-start`) {
+        sides.left = value
+      } else {
+        const side = SIDES.find((s) => prop === `${box}-${s}`)
+        if (side) sides[side] = value
+      }
     }
   }
-  return padding
+  return sides
 }
+
+/** Výsledné odsazení (hodnoty jako v CSS) podle `padding` a `padding-*` (poslední vyhrává). */
+const paddingAt = (css: string, selector: string, width: number) => boxAt(css, selector, width, 'padding')
 
 /** Výsledné `flex-shrink` pro `selector` na dané šířce (z `flex-shrink` i zkratky `flex`, poslední vyhrává). */
 function flexShrinkAt(css: string, selector: string, width: number): number {
@@ -258,5 +274,37 @@ describe('Kalendář — měsíční mřížka se neořezává (#505)', () => {
 
   it.each([1024, 1440])('na šířce %i px se stránka kalendáře posouvá, když se mřížka nevejde', (width) => {
     expect(declarationsAt(reservationsCssRaw, '.page', width).get('overflow-y')).toBe('auto')
+  })
+})
+
+// Na monitoru širším než sidebar + strop se obsah centroval a u menu vznikl prázdný pruh (#763).
+// Obsah leží u sidebaru v konstantní mezeře, volné místo jde doprava; strop čitelné šířky zůstává.
+describe('Desktop rám — obsah leží u sidebaru (#763)', () => {
+  const desktopWidths = [768, 1366, 1920, 2560]
+  // Sidebar od 1024 px i s okrajem od kraje okna (nav.css: šířka z `flex`, `margin` vlevo)
+  const sidebarOuter = (width: number) =>
+    parseInt(declarationsAt(navCssRaw, '.app-sidebar', width).get('flex')?.split(/\s+/)[2] ?? '', 10) +
+    parseInt(boxAt(navCssRaw, '.app-sidebar', width, 'margin').left, 10)
+
+  it.each(desktopWidths)('na šířce %i px se obsah rámu necentruje', (width) => {
+    expect(boxAt(layoutCssRaw, '.app-shell-body', width, 'margin').left).not.toBe('auto')
+  })
+
+  it.each(desktopWidths)('na šířce %i px se Přehled v rámu necentruje', (width) => {
+    expect(boxAt(dashboardCssRaw, '.nordic-dashboard', width, 'margin').left).not.toBe('auto')
+  })
+
+  it('mezera mezi sidebarem a obsahem je na všech desktopových šířkách stejná', () => {
+    const gaps = new Set(desktopWidths.map((width) => paddingAt(layoutCssRaw, '.app-shell-body', width).left))
+    expect(gaps.size).toBe(1)
+    expect([...gaps][0]).toMatch(/px|var\(--space-/)
+  })
+
+  it('strop čitelné šířky zůstává: na 1920 px obsah vyplní místo vedle menu, na 2560 px ne', () => {
+    const cap = declarationsAt(layoutCssRaw, '.app-shell-body', 2560).get('max-width') ?? 'none'
+    expect(cap).toMatch(/^\d+px$/)
+    expect(sidebarOuter(1920)).toBeGreaterThan(0)
+    expect(parseInt(cap, 10)).toBeGreaterThanOrEqual(1920 - sidebarOuter(1920))
+    expect(parseInt(cap, 10)).toBeLessThan(2560 - sidebarOuter(2560))
   })
 })
