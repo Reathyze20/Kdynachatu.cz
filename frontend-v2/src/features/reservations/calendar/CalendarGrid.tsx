@@ -57,6 +57,9 @@ export function CalendarGrid({
   quickStatsNode,
 }: CalendarGridProps) {
   const [rangeHoverDate, setRangeHoverDate] = useState<string | null>(null);
+  // Den, na kterém je stisknutá myš nebo pero (tah rozsahu, #210). Dotyk tah nezačíná.
+  const [dragFrom, setDragFrom] = useState<string | null>(null);
+  const previewStart = dragFrom ?? rangeStart;
 
   const cells = useMemo(() => {
     const firstOfMonth = new Date(year, month, 1);
@@ -95,11 +98,8 @@ export function CalendarGrid({
 
     if (!rangeStart) {
       if (isOtherMonth) return;
-      if (selectedDay !== dateStr) {
-        onDaySelect(dateStr);
-        return;
-      }
       onRangeStartSet(dateStr);
+      onDaySelect(dateStr);
     } else {
       if (dateStr === rangeStart) {
         onRangeClear();
@@ -109,6 +109,7 @@ export function CalendarGrid({
         onRangeClear();
         setRangeHoverDate(null);
         onRangeStartSet(dateStr);
+        onDaySelect(dateStr);
       } else {
         const start = rangeStart;
         onRangeClear();
@@ -120,26 +121,35 @@ export function CalendarGrid({
 
   const rangeTitle = rangeStart
     ? `Příjezd: ${formatLongDate(rangeStart)} — vyber odjezd`
-    : selectedDay
-      ? `Vybraný den: ${formatLongDate(selectedDay)}`
-      : "Vyber den v kalendáři";
-
-  // Formulace bez směrových odkazů — seznam rezervací je na desktopu vpravo,
-  // na mobilu pod kalendářem.
-  const rangeDescription = rangeStart
-    ? "Druhé klepnutí na pozdější den potvrdí odjezd."
-    : selectedDay
-      ? "Seznam rezervací teď ukazuje jen zvolený den. Dalším klepnutím na stejný den začneš novou rezervaci."
-      : "První klepnutí zobrazí rezervace pro konkrétní den. Druhým klepnutím na stejný den začneš vybírat pobyt.";
+    : selectedDay ? `Vybraný den: ${formatLongDate(selectedDay)}` : "";
 
   const handleHover = (dateStr: string) => {
-    if (rangeStart && dateStr > rangeStart) {
+    if (previewStart && dateStr > previewStart) {
       setRangeHoverDate(dateStr);
     }
   };
 
   const handleGridMouseLeave = () => {
     setRangeHoverDate(null);
+  };
+
+  // Tah: stisk na dni příjezdu, puštění na pozdějším dni odjezdu. Puštění na stejném dni
+  // dokončí běžný click, takže se chová jako klepnutí.
+  const handleDragStart = (e: React.PointerEvent<HTMLElement>, dateStr: string, isOtherMonth: boolean) => {
+    if (e.pointerType === "touch" || e.button !== 0 || isOtherMonth) return;
+    if (new Date(dateStr + "T00:00:00") < todayMidnight) return;
+    // Pero má implicitní capture – bez uvolnění by pointerup dostala jen počáteční buňka.
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    setDragFrom(dateStr);
+    // Tah končí puštěním kdekoli, i mimo kalendář; buňka pod kurzorem ho stihne dokončit dřív.
+    window.addEventListener("pointerup", () => setDragFrom(null), { once: true });
+  };
+
+  const handleDragEnd = (dateStr: string) => {
+    if (!dragFrom || dateStr <= dragFrom) return;
+    onRangeClear();
+    setRangeHoverDate(null);
+    onRangeComplete(dragFrom, dateStr);
   };
 
   return (
@@ -193,7 +203,7 @@ export function CalendarGrid({
             ))}
           </div>
           <div
-            className={rangeStart ? styles.calDaysSelecting : styles.calDays}
+            className={previewStart ? styles.calDaysSelecting : styles.calDays}
             onMouseLeave={handleGridMouseLeave}
           >
             {cells.map(({ date, isOtherMonth }) => {
@@ -208,10 +218,12 @@ export function CalendarGrid({
                   reservations={reservations}
                   availabilities={availabilities}
                   currentUserId={currentUserId}
-                  rangeStart={rangeStart}
+                  rangeStart={previewStart}
                   rangeHoverDate={rangeHoverDate}
                   onCellClick={handleCellClick}
                   onHover={handleHover}
+                  onDragStart={handleDragStart}
+                  onDragEnd={handleDragEnd}
                   onShowDetail={onShowDetail}
                   onShowMonthList={onShowMonthList}
                   onDaySelect={onDaySelect}
@@ -232,23 +244,10 @@ export function CalendarGrid({
               <polyline points="20 6 9 17 4 12" />
             </svg>
           </div>
+          {/* Výběr a jeho zrušení nese chip v hlavičce, tady je jen postup (#210). */}
           <div className={styles.rangeHintBody}>
-            {/* Při aktivním výběru nese titulek chip v hlavičce — tady stačí instrukce */}
-            {!(rangeStart || selectedDay) && <strong>{rangeTitle}</strong>}
-            <span>{rangeDescription}</span>
+            <span>Klepni na den příjezdu a pak na den odjezdu, myší můžeš termín i přetáhnout.</span>
           </div>
-          {rangeStart ? (
-            <button
-              type="button"
-              className={styles.rangeHintCancel}
-              title="Zrušit výběr"
-              onClick={() => { onRangeClear(); setRangeHoverDate(null); }}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
-          ) : null}
         </div>
 
         <div className={styles.panelActionsButtons}>
