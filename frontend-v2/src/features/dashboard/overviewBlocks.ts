@@ -22,7 +22,7 @@ export const OVERVIEW_TOGGLE_LABELS: Record<OverviewToggle, string> = {
   cabinScene: "Scéna chaty",
   sinceLast: "Od minule",
   laterAndFree: "Potom a volno",
-  stayForecast: "Předpověď na pobyt",
+  stayForecast: "Počasí na pobyt",
   regionEvents: "Akce v kraji",
   noticeboard: "Nástěnka",
 };
@@ -45,7 +45,7 @@ const DEFAULT_LAYOUT: Readonly<Record<keyof DashboardLayout, readonly DashboardB
 const BLOCK_IDS: readonly unknown[] = [...DEFAULT_LAYOUT.left, ...DEFAULT_LAYOUT.right];
 
 /** Názvy přesouvatelných bloků v hlavičce režimu úprav (#770, spec #768). */
-export const BLOCK_LABELS: Record<DashboardBlockId, string> = { ...OVERVIEW_TOGGLE_LABELS, now: "Na chatě teď", important: "Důležité", stayForecast: "Počasí na pobyt" };
+export const BLOCK_LABELS: Record<DashboardBlockId, string> = { ...OVERVIEW_TOGGLE_LABELS, now: "Na chatě teď", important: "Důležité" };
 
 /** Na chatě teď a Důležité jdou přesunout, ale ne skrýt (spec #677); ostatní bloky mají přepínač se stejným id. */
 export const isFixedBlock = (id: DashboardBlockId): id is "now" | "important" => id === "now" || id === "important";

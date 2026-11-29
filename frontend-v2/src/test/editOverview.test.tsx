@@ -33,7 +33,7 @@ const EMPTY: DashboardReservationsData = {
   activeReservation: null, upcomingReservations: [], myNextReservation: null, departingToday: false, departingReservationId: null,
   nextFreeWeekend: null, lastStay: null, stats: { myNightsThisYear: 0, totalStaysThisMonth: 0 },
 }
-const TOGGLE_ORDER = ['Počasí', 'Scéna chaty', 'Od minule', 'Potom a volno', 'Předpověď na pobyt', 'Akce v kraji', 'Nástěnka']
+const TOGGLE_ORDER = ['Počasí', 'Scéna chaty', 'Od minule', 'Potom a volno', 'Počasí na pobyt', 'Akce v kraji', 'Nástěnka']
 
 function setApi(dashboardPrefs: Record<string, unknown> | null) {
   responses.set('/users/me', { id: 'u-eva', username: 'Eva', email: 'eva@example.test', color: '#5d9b62', animalIcon: null, role: 'user', isEmailVerified: true, dashboardPrefs })
