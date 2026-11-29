@@ -102,7 +102,7 @@ describe('režim úprav Přehledu (#770, dřív sheet #686)', () => {
     expect(screen.getByTestId('dashboard-handover-widget').closest('[inert]')).not.toBeNull()
     expect(within(hiddenTray()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Scéna chaty', 'Od minule', 'Potom a volno', 'Počasí na pobyt'])
     // Skrýt blok schová, přesune mezi skryté bloky a uloží
-    fireEvent.click(within(screen.getByRole('region', { name: 'Nástěnka' })).getByRole('button', { name: 'Skrýt Nástěnka' }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Nástěnka' })).getByRole('button', { name: 'Skrýt blok Nástěnka' }))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Nástěnka' })).not.toBeInTheDocument())
     expect(within(hiddenTray()).getAllByRole('button').at(-1)).toHaveTextContent('Nástěnka')
     expect(apiClient.patch).toHaveBeenCalledWith('/users/me', { dashboardPrefs: { noticeboard: false } })
@@ -236,7 +236,7 @@ describe('Přehled v Můj profil (#686)', () => {
 
     expect(await screen.findByTestId('dashboard-handover-widget')).toBeInTheDocument()
     await openEditMode()
-    fireEvent.click(screen.getByRole('button', { name: 'Skrýt Nástěnka' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Skrýt blok Nástěnka' }))
     await waitFor(() => expect(within(section).getByRole('switch', { name: 'Nástěnka' })).not.toBeChecked())
   })
 

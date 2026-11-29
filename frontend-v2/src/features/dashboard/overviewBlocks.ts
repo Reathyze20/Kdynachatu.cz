@@ -45,10 +45,7 @@ const DEFAULT_LAYOUT: Readonly<Record<keyof DashboardLayout, readonly DashboardB
 const BLOCK_IDS: readonly unknown[] = [...DEFAULT_LAYOUT.left, ...DEFAULT_LAYOUT.right];
 
 /** Názvy přesouvatelných bloků v hlavičce režimu úprav (#770, spec #768). */
-export const BLOCK_LABELS: Record<DashboardBlockId, string> = {
-  now: "Na chatě teď", important: "Důležité", cabinScene: "Scéna chaty", sinceLast: "Od minule",
-  laterAndFree: "Potom a volno", stayForecast: "Počasí na pobyt", noticeboard: "Nástěnka",
-};
+export const BLOCK_LABELS: Record<DashboardBlockId, string> = { ...OVERVIEW_TOGGLE_LABELS, now: "Na chatě teď", important: "Důležité", stayForecast: "Počasí na pobyt" };
 
 /** Na chatě teď a Důležité jdou přesunout, ale ne skrýt (spec #677); ostatní bloky mají přepínač se stejným id. */
 export const isFixedBlock = (id: DashboardBlockId): id is "now" | "important" => id === "now" || id === "important";

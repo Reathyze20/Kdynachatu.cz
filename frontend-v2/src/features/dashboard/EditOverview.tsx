@@ -41,7 +41,8 @@ export function EditBar({ menuLabel, onDone }: { menuLabel: string; onDone: () =
   // Tlačítko Upravit v režimu úprav není, fokus proto přejde na lištu
   useEffect(() => heading.current?.focus(), []);
   return (
-    <section aria-labelledby={headingId} className="sticky top-16 z-(--z-sticky) mx-2 mb-2 flex flex-wrap items-center gap-2 rounded-2xl border border-primary bg-sheet p-2 pl-4 shadow-lift md:top-0 md:mx-4">
+    // Na mobilu top-16 = pod pevnou MobileHeader (56 px + 8 px)
+    <Card as="section" aria-labelledby={headingId} className="sticky top-16 z-(--z-sticky) mx-2 mb-2 flex flex-wrap items-center gap-2 md:top-0 md:mx-4">
       <div className="min-w-48 flex-1">
         <h2 id={headingId} ref={heading} tabIndex={-1} className="text-card-title text-(--text-main) outline-none">Upravuješ Přehled</h2>
         <p className="text-label text-(--text-muted)">Skryj, co nepotřebuješ, a dole to zase vrátíš. Ukládá se hned.</p>
@@ -52,7 +53,7 @@ export function EditBar({ menuLabel, onDone }: { menuLabel: string; onDone: () =
         <span className="text-label text-(--text-muted)">{menuLabel}</span>
         <OverviewToggles only={["weather", "regionEvents"]} className="flex flex-wrap gap-x-6" />
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -70,7 +71,7 @@ export function EditableBlock({ id, children }: { id: DashboardBlockId; children
             <Lock size={20} aria-hidden="true" />
           </span>
         ) : (
-          <Button variant="ghost" size="sm" aria-label={`Skrýt ${label}`} onClick={() => update.mutate({ [id]: false })}>Skrýt</Button>
+          <Button variant="ghost" size="sm" aria-label={`Skrýt blok ${label}`} onClick={() => update.mutate({ [id]: false })}>Skrýt</Button>
         )}
       </div>
       {id === "cabinScene" && <SceneModeChoice className="px-2 pb-2" />}
@@ -85,9 +86,9 @@ export function HiddenBlocks({ ids, layout }: { ids: DashboardBlockId[]; layout:
   const headingId = useId();
   const update = useUpdateDashboardPrefs();
   return (
-    <section aria-labelledby={headingId} className="mx-2 mt-2 rounded-2xl border-2 border-dashed border-(--text-placeholder) bg-sheet p-3 md:mx-4">
-      <h2 id={headingId} className="mb-2 text-label text-(--text-muted)">Skryté bloky – klepnutím vrátíš</h2>
-      {ids.length === 0 && <p className="text-meta text-(--text-muted)">Nic skrytého, všechno je na Přehledu.</p>}
+    <Card as="section" aria-labelledby={headingId} className="mx-2 mt-2 border-2 border-dashed md:mx-4">
+      <h2 id={headingId} className="mb-2 text-card-title text-(--text-main)">Skryté bloky – klepnutím vrátíš</h2>
+      {ids.length === 0 && <p className="text-meta text-(--text-muted)">Zatím tu nejsou žádné skryté bloky.</p>}
       <div className="flex flex-wrap gap-2">
         {ids.map((id) => !isFixedBlock(id) && (
           <Button key={id} variant="secondary" size="sm" onClick={() => update.mutate(showBlockChange(layout, id))}>
@@ -96,6 +97,6 @@ export function HiddenBlocks({ ids, layout }: { ids: DashboardBlockId[]; layout:
           </Button>
         ))}
       </div>
-    </section>
+    </Card>
   );
 }

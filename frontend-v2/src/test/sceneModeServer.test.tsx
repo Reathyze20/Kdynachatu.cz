@@ -84,7 +84,7 @@ describe('režim Scény chaty u přepínače Scéna chaty (#687)', () => {
     expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Animovaná', 'Statická'])
     expect(screen.queryByRole('button', { name: 'Skrytá' })).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Skrýt Scéna chaty' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Skrýt blok Scéna chaty' }))
     await waitFor(() => expect(screen.queryByRole('group', { name: 'Režim scény' })).not.toBeInTheDocument())
   })
 })
