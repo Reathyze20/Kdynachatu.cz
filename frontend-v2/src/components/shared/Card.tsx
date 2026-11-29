@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from "react"
+import type { HTMLAttributes, RefCallback } from "react"
 import { cn } from "@/lib/utils"
 
 export interface CardProps extends HTMLAttributes<HTMLElement> {
@@ -6,6 +6,8 @@ export interface CardProps extends HTMLAttributes<HTMLElement> {
   as?: "div" | "section" | "article" | "li"
   /** Bez vnitřního odsazení, pro kartu se seznamem `ListRow`, které mají odsazení samy. */
   flush?: boolean
+  /** Např. pro přesouvatelný blok (@dnd-kit, #771). */
+  ref?: RefCallback<HTMLElement>
 }
 
 /**

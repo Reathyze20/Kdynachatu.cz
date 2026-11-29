@@ -20,7 +20,9 @@ import { AttentionCard } from "./AttentionCard";
 import { LaterAndFreeCard } from "./LaterAndFreeCard";
 import { buildAttention } from "./attention";
 import { NoteSheet } from "./NoteSheet";
-import { EditableBlock, EditBar, EditOverviewButton, HiddenBlocks } from "./EditOverview";
+import { EditableBlock, EditBar, EditColumn, EditOverviewButton, HiddenBlocks, OverviewDnd } from "./EditOverview";
+import { useOverviewMove } from "./useOverviewMove";
+import type { Column } from "./overviewMove";
 import { ArrivalCard } from "./ArrivalCard";
 import { useArrival } from "./useArrival";
 import { useMediaQuery, WIDE_DESKTOP_QUERY } from "@/hooks/useMediaQuery";
@@ -268,7 +270,7 @@ export function DashboardPage() {
       <CabinScene data={reservationsData} winterized={isWinterized} weather={todayWeather} mode={sceneMode} />
     </motion.div>
   );
-  const layout = effectiveLayout(isGuest ? null : prefs);
+  const savedLayout = effectiveLayout(isGuest ? null : prefs);
   const blockNodes: Record<DashboardBlockId, ReactNode> = {
     now: (
       <motion.div variants={cardVariants} data-testid="dashboard-reservation-widget">
@@ -326,9 +328,18 @@ export function DashboardPage() {
   // V režimu úprav jsou vidět i prázdné zapnuté bloky (jen náhled), vypnuté leží dole mezi skrytými (#770)
   const toggles = effectiveToggles(prefs);
   const shownWhileEditing = (id: DashboardBlockId) => isFixedBlock(id) || toggles[id];
-  const renderColumn = (ids: DashboardBlockId[]) => editing
-    ? ids.filter(shownWhileEditing).map((id) => <EditableBlock key={id} id={id}>{blockNodes[id]}</EditableBlock>)
-    : ids.map((id) => <Fragment key={id}>{blockNodes[id]}</Fragment>);
+  // Přesouvání (#771): pod 1024 px je jeden seznam, během tažení platí rozpracované rozložení
+  const move = useOverviewMove(savedLayout, shownWhileEditing, !isDesktop);
+  const layout = editing ? move.layout : savedLayout;
+  const renderColumn = (column: Column) => {
+    if (!editing) return layout[column].map((id) => <Fragment key={id}>{blockNodes[id]}</Fragment>);
+    const ids = layout[column].filter(shownWhileEditing);
+    return (
+      <EditColumn column={column} ids={ids} move={move}>
+        {ids.map((id) => <EditableBlock key={id} id={id} move={move}>{blockNodes[id]}</EditableBlock>)}
+      </EditColumn>
+    );
+  };
 
   // Upravit (#770, v hlavičce od #765) zapne režim úprav; host personalizaci nemá
   const editOverview = isGuest || editing ? null : <EditOverviewButton ref={editButton} onClick={() => setEditing(true)} />;
@@ -400,23 +411,25 @@ export function DashboardPage() {
         animate="visible"
         data-testid="dashboard-stack"
       >
-        {renderColumn(layout.left)}
+        {renderColumn("left")}
       </motion.div>
     </div>
   );
 
-  // Pravý sloupec rozložení (#769); pod 1024 px ho TwoColumnLayout složí pod levý. Bez viditelného bloku se nevykreslí.
-  const aside = layout.right.some((id) => (editing ? shownWhileEditing(id) : !!blockNodes[id])) && (
+  // Pravý sloupec rozložení (#769); pod 1024 px ho TwoColumnLayout složí pod levý.
+  // Bez viditelného bloku se nevykreslí, v režimu úprav ano, aby do něj šlo blok přetáhnout (#771).
+  const aside = (editing || layout.right.some((id) => !!blockNodes[id])) && (
     <div className="dashboard-aside" data-testid="dashboard-aside">
-      {renderColumn(layout.right)}
+      {renderColumn("right")}
     </div>
   );
+  const columns = <TwoColumnLayout aside={aside} asideLabel="Kontext chaty">{mainColumn}</TwoColumnLayout>;
 
   return (
     <div className="dashboard-frame">
       {/* Hotovo jen ukončí režim úprav, fokus se vrátí na Upravit */}
       {editing && <EditBar menuLabel={isDesktop ? "V levém menu:" : "V hlavičce Přehledu:"} onDone={() => { flushSync(() => setEditing(false)); editButton.current?.focus(); }} />}
-      <TwoColumnLayout aside={aside} asideLabel="Kontext chaty">{mainColumn}</TwoColumnLayout>
+      {editing ? <OverviewDnd move={move}>{columns}</OverviewDnd> : columns}
       {editing && <HiddenBlocks ids={[...layout.left, ...layout.right].filter((id) => !shownWhileEditing(id))} layout={layout} />}
       {/* Výzva k instalaci jednou po 3. návštěvě, na konci stránky (#277) */}
       <InstallCard />
