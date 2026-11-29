@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Reservation } from '@/api/reservations'
+import { HandoverPage } from '@/features/handover/HandoverPage'
 import { CheckoutSection } from '@/features/reservations/ui/CheckoutSection'
 import { RESERVATIONS_KEY } from '@/features/reservations/hooks/useReservations'
 import { enqueueMutation, flushQueue } from '@/lib/offlineQueue'
@@ -71,5 +72,38 @@ describe('Předávka bez signálu: štítek „Čeká na odeslání“', () => {
     const rule = skeletonCssRaw.match(/\.pending-sync-badge\s*\{([^}]*)\}/)?.[1] ?? ''
     expect(rule).toContain('background: var(--low-bg)')
     expect(rule).toContain('color: rgb(var(--low))')
+  })
+})
+
+// #736: server přehrání předávky z fronty odmítne → tab Předávka přestane čekat a nabídne vyplnit znovu.
+describe('Předávka na tabu: odmítnuté přehrání z fronty', () => {
+  const STAY = { reservationId: 'r-mine', from: '2026-12-08', to: TODAY, phase: 'departure', isCheckoutCompleted: false }
+  const SAVED = { isCheckoutCompleted: true, checkoutCompletedByUsername: 'Eva', checkoutCompletedAt: `${TODAY}T09:00:00Z`, checkoutState: { note: 'Klíč je u souseda' } }
+  const rejected = Object.assign(new Error('Request failed with status code 404'), {
+    isAxiosError: true, response: { status: 404, data: { message: 'Rezervace nenalezena.' } },
+  })
+
+  it('zruší „Čeká na připojení“, ukáže chybu s vyplněnými údaji a jde předat znovu', async () => {
+    const data: Record<string, unknown> = { '/handover': { myStay: STAY, lastHandover: null }, '/cabin': { departureChecklist: null } }
+    api.get.mockImplementation((url: string) => Promise.resolve({ data: data[url] }))
+    renderWithClient(<HandoverPage />)
+    fireEvent.change(await screen.findByRole('textbox', { name: /Vzkaz pro dalšího/ }), { target: { value: 'Klíč je u souseda' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Předat chatu' }))
+    expect(await screen.findByText('Čeká na připojení')).toBeTruthy()
+
+    api.request.mockRejectedValue(rejected)
+    await act(() => flushQueue())
+
+    expect(screen.queryByText('Čeká na připojení')).toBeNull()
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('Předávka se neuložila')
+    expect(alert.textContent).toContain('Rezervace nenalezena.')
+    expect(screen.getByRole('textbox', { name: /Vzkaz pro dalšího/ })).toHaveProperty('value', 'Klíč je u souseda')
+
+    api.patch.mockResolvedValue({ data: SAVED })
+    fireEvent.click(screen.getByRole('button', { name: 'Předat chatu' }))
+    expect(await screen.findByRole('region', { name: 'Chata předána' })).toBeTruthy()
+    expect(api.patch).toHaveBeenLastCalledWith('/reservations/r-mine/checkout', { checkoutState: { heatingOff: false, waterOff: false, note: 'Klíč je u souseda' } })
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

@@ -63,7 +63,7 @@ function currentOwner(): QueueOwner {
   return { userId: getStoredUserId(), cabinId: getActiveCabinId() }
 }
 
-function isOwnedBy(entry: QueuedMutation, owner: QueueOwner): boolean {
+function isOwnedBy(entry: QueueOwner, owner: QueueOwner): boolean {
   return entry.userId === owner.userId && entry.cabinId === owner.cabinId
 }
 
@@ -129,6 +129,32 @@ export function discardOwnQueue(): void {
 export function isMutationQueued(method: string, url: string): boolean {
   const m = method.toLowerCase()
   return readOwnQueue().some((q) => q.method === m && q.url === url)
+}
+
+/** Přehrání, které server odmítl (#736): hláška serveru a odeslaná data, aby šlo změnu vyplnit znovu. */
+export interface QueueRejection extends QueueOwner {
+  message: string | null
+  data?: unknown
+}
+
+/** Jen v paměti: po reloadu stránky zbude obecný toast o odmítnutých změnách. */
+const rejections = new Map<string, QueueRejection>()
+const rejectionKey = (method: string, url: string) => `${method.toLowerCase()} ${url}`
+
+/** Odmítl server přehrání requestu s touto metodou a URL? Vidí jen autor v téže chatě. */
+export function getRejection(method: string, url: string): QueueRejection | undefined {
+  const rejection = rejections.get(rejectionKey(method, url))
+  return rejection && isOwnedBy(rejection, currentOwner()) ? rejection : undefined
+}
+
+/** Zapomene odmítnutí (změna odeslána znovu nebo zrušena). */
+export function clearRejection(method: string, url: string): void {
+  if (rejections.delete(rejectionKey(method, url))) window.dispatchEvent(new CustomEvent('offline-queue:changed'))
+}
+
+function serverMessage(err: unknown): string | null {
+  const message = (err as { response?: { data?: { message?: unknown } } }).response?.data?.message
+  return typeof message === 'string' ? message : null
 }
 
 export function subscribeQueue(callback: () => void): () => void {
@@ -220,6 +246,9 @@ export async function flushQueue(): Promise<number> {
         }
         // Server request odmítl (např. konflikt, validace) — zahodit, jinak blokuje frontu
         dropped += 1
+        rejections.set(rejectionKey(entry.method, entry.url), {
+          message: serverMessage(err), data: entry.data, userId: entry.userId, cabinId: entry.cabinId,
+        })
         writeQueue(readQueue().filter((q) => q.id !== entry.id))
       }
     }

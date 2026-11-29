@@ -1002,7 +1002,10 @@ const paths: Record<string, OpenApiObject> = {
       requestBody: jsonRequestBody({ type: "object", properties: { checkoutState: ref("CheckoutState") } },
         "Bez checkoutState se jen dokonci predavka a ulozeny stav zustane; nezname klice a typy server zahodi", false),
       responses: {
-        "200": jsonResponse(ref("CheckoutStatus"), "Predavka ulozena"),
+        "200": jsonResponse({ allOf: [ref("CheckoutStatus"), { type: "object", required: ["message"], properties: {
+          message: { type: "string", example: "Odjezdový checklist dokončen.", description: "Ceska hlaska pro uzivatele, UI ji nezobrazuje" },
+        } }] }, "Predavka ulozena"),
+        "401": jsonResponse(ref("ErrorResponse"), "Chybi nebo je neplatny token"),
         "404": jsonResponse(ref("ErrorResponse"), "Pobyt neni v chate uzivatele"),
       },
     },

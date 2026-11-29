@@ -149,6 +149,15 @@ describe('HandoverPage: předat chatu', () => {
     expect(await screen.findByRole('region', { name: 'Chata předána' })).toBeInTheDocument()
   })
 
+  it('úpravu jde zrušit bez uložení, shrnutí zůstane', async () => {
+    routes({ ...DEPARTURE, isCheckoutCompleted: true }, { '/reservations/r-mine/checkout': SAVED })
+    renderPage()
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Chata předána' })).getByRole('button', { name: 'Upravit předávku' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Zrušit' }))
+    expect(screen.getByRole('region', { name: 'Chata předána' })).toBeInTheDocument()
+    expect(patch).not.toHaveBeenCalled()
+  })
+
   it('mimo okno předávky je shrnutí jen ke čtení', async () => {
     routes({ ...UPCOMING, phase: 'ongoing', isCheckoutCompleted: true }, { '/reservations/r-mine/checkout': SAVED })
     renderPage()

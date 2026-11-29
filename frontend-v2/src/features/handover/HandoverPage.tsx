@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { CalendarDays } from "lucide-react";
 import type { HandoverOverview } from "@/api/handover";
-import type { CheckoutStatus } from "@/api/reservations";
+import { checkoutPath, type CheckoutState, type CheckoutStatus } from "@/api/reservations";
 import { TwoColumnLayout } from "@/components/layout/TwoColumnLayout";
 import { Card } from "@/components/shared/Card";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -14,8 +14,9 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { PendingSyncBadge } from "@/components/shared/PendingSyncBadge";
 import { Button } from "@/components/ui/button";
 import { useCheckoutStatus, useHandoverOverview } from "@/features/reservations/hooks/useReservations";
-import { useCheckoutPending } from "@/hooks/useOfflineQueue";
+import { useCheckoutPending, useCheckoutRejection } from "@/hooks/useOfflineQueue";
 import { formatDateRange } from "@/lib/format";
+import { clearRejection } from "@/lib/offlineQueue";
 import { HandoverForm } from "./HandoverForm";
 import { HandoverMirror } from "./HandoverMirror";
 
@@ -44,7 +45,10 @@ function MyStayCard({ stay, onLeaveEarly }: { stay: HandoverOverview["myStay"]; 
   );
 }
 
-/** Můj pobyt: formulář, čekání v offline frontě, shrnutí „Chata předána“, jinak „Od minule“ a karta pobytu. */
+const rejectedMessage = (detail: string | null) =>
+  `Předávka se neuložila, server ji po obnovení signálu odmítl${detail ? `: ${detail}` : "."} Zkontroluj údaje a předej chatu znovu.`;
+
+/** Můj pobyt: formulář (i po odmítnutí z offline fronty), čekání ve frontě, shrnutí „Chata předána“, jinak „Od minule“ a karta pobytu. */
 function MyHandover({ overview: { myStay: stay, lastHandover } }: { overview: HandoverOverview }) {
   const id = stay?.reservationId ?? "";
   const [leavingEarly, setLeavingEarly] = useState(false);
@@ -52,21 +56,28 @@ function MyHandover({ overview: { myStay: stay, lastHandover } }: { overview: Ha
   const [queued, setQueued] = useState(false);
   const [saved, setSaved] = useState<CheckoutStatus | null>(null);
   const pending = useCheckoutPending(id);
+  const rejection = useCheckoutRejection(id);
   const status = useCheckoutStatus(id, !!stay?.isCheckoutCompleted);
   const current = status.data ?? saved;
   const inWindow = stay?.phase === "departure" || leavingEarly;
+  const done = !!stay?.isCheckoutCompleted || !!saved;
+  const closeForm = () => { setEditing(false); clearRejection("patch", checkoutPath(id)); };
 
-  if (stay && (pending || (queued && !stay.isCheckoutCompleted))) {
+  if (stay && (pending || (queued && !rejection && !stay.isCheckoutCompleted))) {
     return <Card as="section" role="status" className="flex flex-col items-start gap-2"><h2 className={TITLE}>Čeká na připojení</h2>
       <p className="text-body text-(--text-main)">Předávka se odešle automaticky, jakmile bude signál.</p><PendingSyncBadge /></Card>;
   }
-  if (stay && (editing || (inWindow && !stay.isCheckoutCompleted && !saved))) {
+  if (stay && (rejection || editing || (inWindow && !done))) {
+    const rejectedState = (rejection?.data as { checkoutState?: CheckoutState } | undefined)?.checkoutState;
     return (
-      <HandoverForm reservationId={id} stayRange={formatDateRange(stay.from, stay.to)} initial={editing ? current?.checkoutState : null}
-        onSaved={(next) => { setSaved(next); setEditing(false); }} onQueued={() => { setQueued(true); setEditing(false); }} />
+      <HandoverForm key={rejection ? "rejected" : "form"} reservationId={id} stayRange={formatDateRange(stay.from, stay.to)}
+        initial={rejection ? rejectedState : editing ? current?.checkoutState : null}
+        initialError={rejection ? rejectedMessage(rejection.message) : null}
+        onSaved={(next) => { setSaved(next); setQueued(false); closeForm(); }} onQueued={() => { setQueued(true); closeForm(); }}
+        onCancel={editing || rejection ? closeForm : undefined} />
     );
   }
-  if (stay && (stay.isCheckoutCompleted || saved)) {
+  if (stay && done) {
     if (!current) return status.isError
       ? <FeatureErrorFallback error={status.error} resetErrorBoundary={() => void status.refetch()} title="Předávku se nepodařilo načíst" />
       : <div role="status" aria-busy="true" aria-label="Načítám předávku" className="skeleton h-40 rounded-2xl" />;

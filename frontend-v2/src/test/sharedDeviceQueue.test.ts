@@ -1,6 +1,6 @@
 import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { discardOwnQueue, enqueueMutation, flushQueue, getQueueLength, initOfflineQueue, isQueueableRequest } from '@/lib/offlineQueue'
+import { clearRejection, discardOwnQueue, enqueueMutation, flushQueue, getQueueLength, getRejection, initOfflineQueue, isQueueableRequest } from '@/lib/offlineQueue'
 
 // #478: offline fronta je vázaná na uživatele a chatu, hesla a účet do ní nikdy nejdou.
 // Fiktivní data, žádná reálná chata.
@@ -124,5 +124,25 @@ describe('Hesla a účet do fronty nikdy (#478)', () => {
 
   it('změna barvy profilu do fronty smí', () => {
     expect(isQueueableRequest(cfg('patch', '/users/me', { color: '#5d9b62' }))).toBe(true)
+  })
+})
+
+describe('Odmítnuté přehrání (#736)', () => {
+  it('server request odmítne: zmizí z fronty a odmítnutí s hláškou a daty vidí jen autor v téže chatě', async () => {
+    signIn('u-jana', 'cabin-1')
+    queue('patch', '/reservations/r-1/checkout', { checkoutState: { note: 'Klíč u souseda' } })
+    api.request.mockRejectedValue(new AxiosError('Not Found', 'ERR_BAD_REQUEST', undefined, null,
+      { status: 404, data: { message: 'Rezervace nenalezena.' } } as AxiosResponse))
+
+    expect(await flushQueue()).toBe(0)
+
+    expect(getRejection('PATCH', '/reservations/r-1/checkout')).toMatchObject({
+      message: 'Rezervace nenalezena.', data: { checkoutState: { note: 'Klíč u souseda' } },
+    })
+    signIn('u-petr', 'cabin-1')
+    expect(getRejection('patch', '/reservations/r-1/checkout')).toBeUndefined()
+    signIn('u-jana', 'cabin-1')
+    clearRejection('patch', '/reservations/r-1/checkout')
+    expect(getRejection('patch', '/reservations/r-1/checkout')).toBeUndefined()
   })
 })
