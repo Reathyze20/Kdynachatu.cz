@@ -11,6 +11,7 @@ import {
 } from '@tanstack/react-query'
 import { inventoryApi, shoppingApi, type InventoryItem, type ShoppingList } from '@/api/shopping'
 import { showToast } from '@/lib/toast'
+import { formatCount } from '@/lib/format'
 import { handleMutationError } from '@/lib/mutationError'
 import { isNetworkError } from '@/lib/networkError'
 import { isQueuedOffline } from '@/lib/offlineQueue'
@@ -123,26 +124,57 @@ export function useAddInventoryToCart() {
   })
 }
 
+interface BulkAddResult {
+  listName: string
+  failed: InventoryItem[]
+  /** Některá z nepřidaných zásob se bez připojení nevešla do plné offline fronty */
+  queueFull: boolean
+  queued: number
+}
+
+/** Jeden souhrnný toast za celé hromadné přidání (#735) */
+function showBulkAddResult({ listName, failed, queueFull, queued }: BulkAddResult) {
+  if (failed.length > 0) {
+    const retry = queueFull ? 'Offline fronta je plná, zkus to znovu po obnovení připojení.' : 'Zkus to znovu.'
+    showToast({ title: 'Některé zásoby se nepodařilo přidat do nákupu', detail: `${failed.map(i => i.name).join(', ')}. ${retry}` }, 'error')
+  } else if (queued > 0) {
+    const count = formatCount(queued, 'zásoba se přidá', 'zásoby se přidají', 'zásob se přidá')
+    showToast({ title: 'Uloženo do fronty', detail: `Jsi offline. ${count} do seznamu „${listName}“ po obnovení připojení.` }, 'info')
+  } else {
+    showToast(`Přidáno do seznamu „${listName}“.`, 'success')
+  }
+}
+
 /** „Vše do nákupu“: zásoby postupně do jednoho seznamu (bez něj nejdřív nový); toast řekne, co se nepovedlo */
 export function useBulkAddToCart() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ items, target }: { items: InventoryItem[]; target: CartTarget }) => {
+    mutationFn: async ({ items, target }: { items: InventoryItem[]; target: CartTarget }): Promise<BulkAddResult> => {
       const list = 'list' in target ? target.list : await shoppingApi.createList(target.newListName)
-      const failed: string[] = []
+      const result: BulkAddResult = { listName: list.name, failed: [], queueFull: false, queued: 0 }
       for (const item of items) {
         try {
-          await inventoryApi.addToCart(item.id, { listId: list.id })
+          await inventoryApi.addToCart(item.id, { listId: list.id }, { quiet: true })
         } catch (err) {
-          if (!isConflict(err) && !isNetworkError(err)) failed.push(item.name)
+          if (isQueuedOffline(err)) result.queued += 1
+          else if (!isConflict(err)) {
+            result.failed.push(item)
+            // Síťová chyba bez zařazení do fronty = fronta je plná
+            if (isNetworkError(err)) result.queueFull = true
+          }
         }
       }
-      return { failed, listName: list.name }
+      return result
     },
     onMutate: ({ items }) => markInCart(qc, items.map(i => i.id)),
-    onSuccess: ({ failed, listName }) => {
-      if (failed.length === 0) showToast(`Přidáno do seznamu „${listName}“.`, 'success')
-      else showToast({ title: 'Některé zásoby se nepodařilo přidat do nákupu', detail: `${failed.join(', ')}. Zkus to znovu.` }, 'error')
+    onSuccess: (result, _vars, ctx) => {
+      // Nepřidané zásoby nesmí zůstat „V nákupu“; offline je nové načtení nevrátí
+      const failedIds = new Set(result.failed.map(i => i.id))
+      const before = new Map(ctx?.previous?.map(i => [i.id, i.inCart]))
+      qc.setQueryData<InventoryItem[]>(INVENTORY_KEY, items =>
+        items?.map(i => (failedIds.has(i.id) ? { ...i, inCart: before.get(i.id) ?? false } : i)),
+      )
+      showBulkAddResult(result)
     },
     onError: (err, { target }, ctx) => {
       // Selhalo už založení seznamu, nic se nepřidalo
@@ -151,6 +183,9 @@ export function useBulkAddToCart() {
       if (isQueuedOffline(err)) showToast(`Seznam „${targetName(target)}“ se založí po připojení. Zásoby do něj pak přidej znovu.`, 'info')
       else handleMutationError('Zásoby se nepodařilo přidat do nákupu')(err)
     },
-    onSettled: () => refreshCart(qc),
+    // Něco čeká ve frontě = bez připojení; data obnoví až odeslání fronty, ne načtení s chybovým toastem
+    onSettled: result => {
+      if (!result?.queued) refreshCart(qc)
+    },
   })
 }
