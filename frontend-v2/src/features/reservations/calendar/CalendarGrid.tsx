@@ -95,9 +95,11 @@ export function CalendarGrid({
   }, [month, year]);
 
   const ownColor = useMemo(() => {
-    const own = reservations.find((r) => r.userId === currentUserId);
-    return own ? toMemberColor(own.userColor) : null;
-  }, [reservations, currentUserId]);
+    // Barva z vlastní rezervace nebo dovolené; bez nich zůstane vzorek neutrální.
+    const color = reservations.find((r) => r.userId === currentUserId)?.userColor
+      ?? availabilities.find((a) => a.userId === currentUserId)?.userColor;
+    return color ? toMemberColor(color) : null;
+  }, [reservations, availabilities, currentUserId]);
 
   const todayMidnight = useMemo(() => {
     const t = new Date();

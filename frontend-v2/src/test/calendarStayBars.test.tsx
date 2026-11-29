@@ -68,7 +68,7 @@ describe('CalendarGrid: continuous stay bars (#758)', () => {
     expect(['', '1']).toContain(getComputedStyle(cell('2026-05-04')).opacity)
     const pastFirm = getComputedStyle(bar('2026-05-04')).backgroundColor
     expect(pastFirm).toBe(getComputedStyle(bar('2026-05-20')).backgroundColor)
-    expect(pastFirm).not.toBe(getComputedStyle(bar('2026-05-06')).background)
+    expect(getComputedStyle(bar('2026-05-06')).backgroundColor).not.toBe(pastFirm)
   })
 
   it('shows the "ty" legend swatch in the signed-in member\'s own colour', () => {

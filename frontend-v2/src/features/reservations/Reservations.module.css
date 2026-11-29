@@ -273,12 +273,12 @@
 
 /* Minulý den nejde vybrat jako nový termín (hlídá CalendarGrid), ale pruh pobytu
    v něm se dál otevře (#504) – proto žádné pointer-events: none na celé buňce.
-   Minulost tlumí číslo dne a lehce celý pruh, barvu ani vzor typu nemění (#758). */
+   Minulost tlumí číslo dne a lehce cizí pruh (vlastní by bílý text ztratil kontrast), typ nemění (#758). */
 .pastDate {
   cursor: default;
 }
 
-.pastDate .calBar {
+.pastDate .calBar:not(.otherMonthBar):not(.calBarOwn) {
   opacity: 0.85;
 }
 
@@ -569,7 +569,7 @@
   justify-content: flex-end;
   position: absolute;
   top: 5px;
-  left: 32px;
+  left: calc(24px + 2 * var(--space-xs)); /* za číslem dne */
   right: var(--space-xs);
   z-index: 2;
   min-height: 18px;
@@ -1728,7 +1728,7 @@ button.btnReset {
 .skeletonGrid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  grid-template-rows: repeat(6, 80px);
+  grid-template-rows: repeat(6, 50px);
   gap: 1px;
   border: 1px solid var(--border-light);
   border-radius: var(--radius-lg);
@@ -2147,6 +2147,7 @@ button.btnReset {
   /* Nízká buňka: číslo dne a pod ním tenký pruh s iniciálou (#758). */
   .calDay {
     padding: 2px 0 3px;
+    min-height: 48px; /* dotykový cíl, DESIGN.md §1 */
     gap: 2px;
   }
 
@@ -2225,7 +2226,7 @@ button.btnReset {
   .calAvailDots {
     gap: 3px;
     top: 7px;
-    left: 30px;
+    left: calc(24px + 2 * var(--space-xs) - 2px);
     right: 2px;
     min-height: 14px;
     max-height: 14px;
@@ -2287,10 +2288,6 @@ button.btnReset {
     width: 22px;
     height: 22px;
     font-size: 0.68rem;
-  }
-
-  .calBar {
-    min-height: 8px;
   }
 
   .calBarWithOverflow {
