@@ -6,9 +6,15 @@ import type { Reservation, UserAvailability } from "@/api/reservations";
 import { formatLongDate } from "@/lib/format";
 import { MONTH_NAMES } from "@/lib/utils";
 import styles from "../Reservations.module.css";
+import { RESERVATION_BAR_CLASS } from "../reservationType";
 
 const WEEKDAY_LABELS = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"];
 const TOTAL_CELLS = 42;
+const LEGEND = [
+  { label: "pevná", className: RESERVATION_BAR_CLASS.primary },
+  { label: "ty", className: `${RESERVATION_BAR_CLASS.primary} ${styles.calBarOwn}` },
+  { label: "předběžná", className: RESERVATION_BAR_CLASS.soft },
+];
 
 function toDateStr(d: Date): string {
   return format(d, "yyyy-MM-dd");
@@ -250,6 +256,16 @@ export function CalendarGrid({
           </div>
         </div>
       </div>
+
+      {/* Legenda pruhů (#213): vzorky nesou stejné třídy jako pruhy v mřížce. */}
+      <ul aria-label="Legenda kalendáře" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-(--text-muted)">
+        {LEGEND.map(({ label, className }) => (
+          <li key={label} className="flex items-center gap-2">
+            <span aria-hidden="true" className={`${styles.legendSwatch} ${className}`} />
+            {label}
+          </li>
+        ))}
+      </ul>
 
       {/* Range hint + action buttons */}
       <div className={styles.panelActions}>

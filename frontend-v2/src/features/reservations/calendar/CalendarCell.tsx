@@ -4,16 +4,8 @@ import styles from "../Reservations.module.css";
 import { isIsoDateInRange } from "@/lib/dateUtils";
 import { formatLongDate } from "@/lib/format";
 import { memberInitial, toMemberColor } from "@/lib/memberPalette";
-
-// ─── Helpers ─────────────────────────────────────────────────────────
-
-function hexToRgba(hex: string | undefined, alpha = 1): string {
-  if (!hex || !/^#([A-Fa-f0-9]{3}){1,2}$/.test(hex)) return `rgba(128,128,128,${alpha})`;
-  let c = hex.substring(1).split("");
-  if (c.length === 3) c = [c[0], c[0], c[1], c[1], c[2], c[2]];
-  const n = parseInt(c.join(""), 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
-}
+import { getAvatarById } from "@/lib/avatars";
+import { RESERVATION_BAR_CLASS, RESERVATION_TYPE_LABEL } from "../reservationType";
 
 // function isMobile() {
 //   return typeof window !== "undefined" && window.innerWidth <= 768;
@@ -49,7 +41,7 @@ export function CalendarCell({
   todayMidnight,
   reservations,
   availabilities,
-  currentUserId: _currentUserId,
+  currentUserId,
   selectedDay,
   selectedReservationId,
   rangeStart,
@@ -83,7 +75,6 @@ export function CalendarCell({
   // ── Build className ───────────────────────────────────────────────
   const cls = [
     styles.calDay,
-    (dow === 0 || dow === 6) ? styles.weekend : "",
     isOtherMonth ? styles.otherMonth : "",
     isToday ? styles.today : "",
     isPast ? styles.pastDate : "",
@@ -124,6 +115,7 @@ export function CalendarCell({
         className={`${styles.dayNum} ${styles.dayButton} ${isOtherMonth ? styles.otherMonthDayNum : ""} ${isPast ? styles.pastDateDayNum : ""}`}
         aria-label={`${formatLongDate(dateStr, { weekday: true })}, ${occupancy}${isRangeStart ? ", vybraný příjezd" : ""}`}
         aria-disabled={isPast || undefined}
+        aria-current={isToday ? "date" : undefined}
       >
         {date.getDate()}
       </button>
@@ -142,10 +134,15 @@ export function CalendarCell({
                 const hasOverflowBadge = hiddenCount > 0 && index === visible.length - 1;
                 const isSelected = r.id === selectedReservationId;
 
+                const status = r.status ?? "primary";
+                const isOwn = r.userId === currentUserId;
+                const who = isOwn ? "Ty" : r.username;
+
                 const barCls = [
                   styles.calBar,
+                  RESERVATION_BAR_CLASS[status],
+                  isOwn && status === "primary" ? styles.calBarOwn : "",
                   hasOverflowBadge ? styles.calBarWithOverflow : "",
-                  r.status === "backup" ? styles.calBarBackup : "",
                   isSingleDay ? styles.calBarSingle : "",
                   !isSingleDay && isStart ? styles.calBarStart : "",
                   isMiddle ? styles.calBarMiddle : "",
@@ -156,15 +153,6 @@ export function CalendarCell({
                   .filter(Boolean)
                   .join(" ");
 
-                const barStyle: React.CSSProperties =
-                  r.status === "soft"
-                    ? {
-                        background: `repeating-linear-gradient(45deg, ${hexToRgba(memberColor, 0.15)}, ${hexToRgba(memberColor, 0.15)} 5px, rgba(255,255,255,0.7) 5px, rgba(255,255,255,0.7) 10px)`,
-                        borderColor: memberColor,
-                        border: `1px solid ${memberColor}`,
-                      }
-                    : { backgroundColor: hexToRgba(memberColor, 0.3) };
-
                 // G4: name (initial on mobile) on the first segment and on every week row the bar continues into
                 const showLabel = isStart || dow === 1;
 
@@ -172,7 +160,9 @@ export function CalendarCell({
                   <div
                     key={r.id}
                     className={barCls}
-                    style={barStyle}
+                    style={{ "--bar-color": memberColor } as React.CSSProperties}
+                    role="group"
+                    aria-label={`${who}, ${RESERVATION_TYPE_LABEL[status].toLowerCase()} rezervace`}
                     aria-current={isSelected ? "true" : undefined}
                     title={`${r.username} (${r.purpose})${r.participants && r.participants.length > 0 ? ` +${r.participants.length}: ${r.participants.map((p) => p.username).join(", ")}` : ""}`}
                     onClick={(e) => {
@@ -181,7 +171,7 @@ export function CalendarCell({
                     }}
                   >
                     {isSelected ? <span className="sr-only">Vybraná rezervace</span> : null}
-                    <span className={styles.calBarLabel}>{showLabel ? r.username : "\u00A0"}</span>
+                    <span className={styles.calBarLabel}>{showLabel ? who : "\u00A0"}</span>
                     {showLabel ? <span className={styles.calBarInitial} aria-hidden="true">{memberInitial(r.username)}</span> : null}
                     {hasOverflowBadge ? (
                       <button
@@ -207,15 +197,23 @@ export function CalendarCell({
           className={styles.calAvailDots}
           title={availForDay.length > 0 ? `Mají dovolenou: ${availForDay.map((a) => a.username).join(", ")}` : undefined}
         >
-          {availForDay.map((a) => (
-            <div
-              key={a.id}
-              className={styles.calAvailBadge}
-              style={{ backgroundColor: toMemberColor(a.userColor) }}
-            >
-              <span className={styles.calAvailCount}>{memberInitial(a.username)}</span>
-            </div>
-          ))}
+          {availForDay.map((a) => {
+            // Dovolená nese zvířátko z profilu; bez něj (nebo se starým emoji) iniciálu (#213).
+            const animal = getAvatarById(a.userAnimalIcon);
+            return (
+              <div
+                key={a.id}
+                className={styles.calAvailBadge}
+                style={{ backgroundColor: toMemberColor(a.userColor) }}
+              >
+                {animal ? (
+                  <img src={animal.src} alt={a.username} className={styles.calAvailAnimal} />
+                ) : (
+                  <span className={styles.calAvailCount}>{memberInitial(a.username)}</span>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
