@@ -621,6 +621,7 @@
   justify-content: center;
   line-height: 1;
   font-size: 0.72rem;
+  color: var(--text-on-member);
 }
 
 /* ── Range Hint ────────────────────────────────────────────────────── */

@@ -172,7 +172,7 @@ export function CalendarCell({
                   >
                     {isSelected ? <span className="sr-only">Vybraná rezervace</span> : null}
                     <span className={styles.calBarLabel}>{showLabel ? who : "\u00A0"}</span>
-                    {showLabel ? <span className={styles.calBarInitial} aria-hidden="true">{memberInitial(r.username)}</span> : null}
+                    {showLabel ? <span className={styles.calBarInitial} aria-hidden="true">{isOwn ? who : memberInitial(r.username)}</span> : null}
                     {hasOverflowBadge ? (
                       <button
                         type="button"
