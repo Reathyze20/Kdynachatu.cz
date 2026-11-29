@@ -24,14 +24,14 @@
 
 /* ── Calendar Card ─────────────────────────────────────────────────── */
 
-/* Bez min-height: 0 – karta se nestlačí pod svůj obsah (#505). */
+/* Karta má výšku svého obsahu: nestlačí se pod něj (#505) a neroztáhne se do prázdna (#758). */
 .calendarCard {
   display: flex;
   flex-direction: column;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   background: var(--bg-app);
   border-radius: var(--radius-xl);
-  padding: var(--space-xl);
+  padding: var(--space-lg);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
@@ -39,7 +39,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: var(--space-xl);
+  margin-bottom: var(--space-md);
   flex-wrap: wrap;
   gap: var(--space-md);
 }
@@ -189,7 +189,7 @@
 }
 
 .calWeekday {
-  padding: var(--space-sm);
+  padding: var(--space-xs);
   text-align: center;
   font-weight: 500;
   font-size: var(--font-size-xs);
@@ -219,22 +219,23 @@
 
 /* ── Calendar Day Cell ─────────────────────────────────────────────── */
 
+/* Linky mřížky kreslí stín uvnitř buňky, ne okraj, a buňka nemá vodorovné odsazení:
+   pruh pobytu tak vede od okraje k okraji a mezi dny nemá mezeru (#758). */
 .calDay {
-  border-right: 1px solid rgba(0, 0, 0, 0.05);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
-  padding: var(--space-xs);
+  box-shadow: inset -1px -1px 0 rgb(var(--rule-soft));
+  padding: 2px 0 var(--space-xs);
   position: relative;
   cursor: pointer;
   transition: background var(--transition-fast);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   min-height: 0;
   overflow: hidden;
 }
 
 .calDay:nth-child(7n) {
-  border-right: none;
+  box-shadow: inset 0 -1px 0 rgb(var(--rule-soft));
 }
 
 .calDay:not(.pastDate):hover {
@@ -271,10 +272,18 @@
 }
 
 /* Minulý den nejde vybrat jako nový termín (hlídá CalendarGrid), ale pruh pobytu
-   v něm se dál otevře (#504) – proto žádné pointer-events: none na celé buňce. */
+   v něm se dál otevře (#504) – proto žádné pointer-events: none na celé buňce.
+   Minulost tlumí číslo dne a lehce cizí pruh (vlastní by bílý text ztratil kontrast), typ nemění (#758). */
 .pastDate {
-  opacity: 0.62;
   cursor: default;
+}
+
+.pastDate .calBar:not(.otherMonthBar):not(.calBarOwn) {
+  opacity: 0.85;
+}
+
+.pastDate .calAvailDots {
+  opacity: 0.62;
 }
 
 .pastDateDayNum {
@@ -290,8 +299,8 @@
 }
 
 .dayNum {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -299,7 +308,7 @@
   font-size: var(--font-size-sm);
   font-weight: 600;
   color: var(--text-main);
-  margin: 0 auto;
+  margin: 0 0 0 var(--space-xs);
   position: relative;
   z-index: 2;
   border-radius: 50%;
@@ -389,32 +398,31 @@
 .calBars {
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  flex: 0 0 34px;
-  min-height: 34px;
-  max-height: 34px;
+  flex: 0 0 18px;
+  min-height: 18px;
+  max-height: 18px;
   overflow: hidden;
   position: relative;
   z-index: 2;
 }
 
-/* Base bar style (always applied) */
+/* Úsek pruhu v jednom dni. Obrys je jen nahoře a dole, boky dostane jen začátek a konec
+   pobytu, takže úseky navazují bez svislé čáry (#758). */
 .calBar {
   display: flex;
   align-items: center;
+  height: 18px;
   font-size: var(--font-size-xs);
-  padding: 2px var(--space-sm);
+  line-height: 16px;
+  padding: 0 var(--space-xs);
   font-weight: 500;
-  margin-top: 2px;
-  margin-bottom: 2px;
   z-index: var(--z-base);
   position: relative;
-  color: var(--text-main) !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  color: var(--text-main);
   cursor: pointer;
   overflow: visible;
-
-  /* Default: no rounding, no horizontal margin (middle segment) */
+  border: 1px solid var(--bar-edge, transparent);
+  border-width: 1px 0;
   border-radius: 0;
   margin-left: 0;
   margin-right: 0;
@@ -472,6 +480,7 @@
 /* 1. Single-day reservation — fully rounded, spaced from cell edges */
 .calBarSingle {
   border-radius: var(--radius-sm);
+  border-width: 1px;
   margin-left: 4px;
   margin-right: 4px;
 }
@@ -480,69 +489,47 @@
 .calBarStart {
   border-top-left-radius: var(--radius-sm);
   border-bottom-left-radius: var(--radius-sm);
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
+  border-width: 1px 0 1px 1px;
   margin-left: 4px;
-  margin-right: 0;
 }
 
-/* 3. Middle of multi-day — no rounding, flush on both sides */
+/* 3. Middle of multi-day (and the week wrap) — no rounding, flush on both sides */
 .calBarMiddle {
   border-radius: 0;
   margin-left: 0;
   margin-right: 0;
-  color: transparent !important;
 }
 
 /* 4. End of multi-day — rounded right, flush left */
 .calBarEnd {
   border-top-right-radius: var(--radius-sm);
   border-bottom-right-radius: var(--radius-sm);
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-  margin-left: 0;
+  border-width: 1px 1px 1px 0;
   margin-right: 4px;
-  color: transparent !important;
 }
 
-/* G4: pruh, který pokračuje do dalšího týdne, nese jméno i v pondělí. */
-.calBarMiddle .calBarLabel,
-.calBarEnd .calBarLabel,
-.calBarMiddle .calBarInitial,
-.calBarEnd .calBarInitial {
-  color: var(--text-main);
-}
-
-/* Typ pruhu (#213): barva = kdo (--bar-color z profilu), vzor = typ, takže jde rozlišit i bez barvy. */
+/* Typ pruhu (#213): barva = kdo (--bar-color z profilu), tvar = typ, takže jde rozlišit i bez barvy.
+   Obrys v barvě člena drží kontrast pruhu vůči papíru, světlá výplň kontrast inkoustu (#758). */
 .calBarFirm {
-  background-color: color-mix(in srgb, var(--bar-color) 30%, rgb(var(--sheet)));
+  --bar-edge: var(--bar-color);
+  background-color: color-mix(in srgb, var(--bar-color) 38%, rgb(var(--sheet)));
 }
 
 /* Pevná rezervace přihlášeného člena („ty“ v legendě): plná barva člena. */
 .calBarOwn {
   background-color: var(--bar-color);
-  color: var(--text-on-member) !important;
-}
-
-.calBarOwn .calBarLabel,
-.calBarOwn .calBarInitial {
   color: var(--text-on-member);
 }
 
 .calBarSoft {
+  --bar-edge: var(--bar-color);
   background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--bar-color) 35%, rgb(var(--sheet))) 0 4px, rgb(var(--sheet)) 4px 8px);
-  outline: 1px solid var(--bar-color);
-  outline-offset: -1px;
 }
 
 .calBarBackup {
+  --bar-edge: var(--bar-color);
+  border-style: dashed;
   background: transparent;
-  outline: 1px dashed var(--bar-color);
-  outline-offset: -1px;
-}
-
-.calBarBackup .calBarLabel,
-.calBarBackup .calBarInitial {
   color: var(--text-muted);
 }
 
@@ -552,6 +539,7 @@
   display: inline-block;
   width: 16px;
   height: 12px;
+  border: 1px solid var(--bar-edge, transparent);
   border-radius: var(--radius-sm);
 }
 
@@ -572,17 +560,18 @@
 
 /* ── Availability Dots ─────────────────────────────────────────────── */
 
+/* Tečky dovolených vpravo vedle čísla dne, ať pod číslem zbývá místo jen pro pruh (#758). */
 .calAvailDots {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   align-items: center;
   justify-content: flex-end;
-  flex: 0 0 18px;
-  padding-top: 2px;
-  position: relative;
+  position: absolute;
+  top: 5px;
+  left: calc(24px + 2 * var(--space-xs)); /* za číslem dne */
+  right: var(--space-xs);
   z-index: 2;
-  align-self: stretch;
   min-height: 18px;
   max-height: 18px;
   pointer-events: none;
@@ -629,8 +618,8 @@
 .rangeHint {
   display: flex;
   align-items: center;
-  gap: var(--space-md);
-  padding: var(--space-sm) var(--space-md);
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-md);
   background: linear-gradient(135deg, rgba(63, 123, 99, 0.08), rgba(63, 123, 99, 0.04));
   border: 1px solid rgba(63, 123, 99, 0.25);
   border-radius: var(--radius-md);
@@ -645,8 +634,8 @@
 
 .rangeHintIcon {
   flex-shrink: 0;
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -671,8 +660,8 @@
 /* ── Panel Actions ─────────────────────────────────────────────────── */
 
 .panelActions {
-  margin-top: var(--space-lg);
-  padding-top: var(--space-md);
+  margin-top: var(--space-sm);
+  padding-top: var(--space-sm);
   border-top: 1px solid rgba(0, 0, 0, 0.05);
   display: flex;
   align-items: center;
@@ -1739,7 +1728,7 @@ button.btnReset {
 .skeletonGrid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  grid-template-rows: repeat(6, 80px);
+  grid-template-rows: repeat(6, 50px);
   gap: 1px;
   border: 1px solid var(--border-light);
   border-radius: var(--radius-lg);
@@ -2155,10 +2144,11 @@ button.btnReset {
   }
 
   /* ── Day cells: compact but touch-friendly ───────────────────── */
+  /* Nízká buňka: číslo dne a pod ním tenký pruh s iniciálou (#758). */
   .calDay {
-    padding: 4px 1px 3px;
-    min-height: clamp(64px, 18vw, 82px);
-    gap: 3px;
+    padding: 2px 0 3px;
+    min-height: 48px; /* dotykový cíl, DESIGN.md §1 */
+    gap: 2px;
   }
 
   .dayNum {
@@ -2184,14 +2174,14 @@ button.btnReset {
   /* ── Reservation bars: compact overview, details stay in list ── */
   .calBars {
     gap: 2px;
-    flex-basis: 22px;
-    min-height: 22px;
-    max-height: 22px;
+    flex-basis: 14px;
+    min-height: 14px;
+    max-height: 14px;
     overflow: visible;
   }
 
   .calBar {
-    min-height: 14px;
+    height: 14px;
     padding: 0 3px;
     font-size: 0;
     font-weight: 600;
@@ -2213,21 +2203,20 @@ button.btnReset {
     padding-right: 0;
   }
 
+  /* „+N“ je malý štítek na konci pruhu, ať pruh pod ním zůstane vidět; dotyková plocha
+     sahá přes ::before nad a pod pruh (#758). */
   .calBarOverflowBadge {
-    left: 0;
-    right: 0;
-    width: 100%;
-    min-width: 0;
-    height: 22px;
-    padding: 0 6px;
+    right: 1px;
+    min-width: 16px;
+    height: 12px;
+    padding: 0 3px;
     font-size: 0.56rem;
-    justify-content: center;
   }
 
   .calBarOverflowBadge::before {
     content: "";
     position: absolute;
-    inset: -8px 0;
+    inset: -10px -4px;
   }
 
   .calBarMore {
@@ -2236,8 +2225,9 @@ button.btnReset {
 
   .calAvailDots {
     gap: 3px;
-    padding-top: 2px;
-    flex-basis: 14px;
+    top: 7px;
+    left: calc(24px + 2 * var(--space-xs) - 2px);
+    right: 2px;
     min-height: 14px;
     max-height: 14px;
   }
@@ -2294,25 +2284,10 @@ button.btnReset {
     padding: 3px 6px;
   }
 
-  .calDay {
-    min-height: 58px;
-    padding: 3px 1px;
-  }
-
   .dayNum {
     width: 22px;
     height: 22px;
     font-size: 0.68rem;
-  }
-
-  .calBar {
-    min-height: 8px;
-  }
-
-  .calBars {
-    flex-basis: 20px;
-    min-height: 20px;
-    max-height: 20px;
   }
 
   .calBarWithOverflow {
@@ -2320,14 +2295,7 @@ button.btnReset {
   }
 
   .calBarOverflowBadge {
-    left: 0;
-    right: 0;
-    width: 100%;
-    min-width: 0;
-    height: 20px;
-    padding: 0 5px;
     font-size: 0.5rem;
-    justify-content: center;
   }
 
   .calWeekday {

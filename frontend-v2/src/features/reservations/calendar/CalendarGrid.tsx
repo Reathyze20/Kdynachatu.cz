@@ -5,15 +5,17 @@ import { CalendarCell } from "./CalendarCell";
 import type { Reservation, UserAvailability } from "@/api/reservations";
 import { formatLongDate } from "@/lib/format";
 import { MONTH_NAMES } from "@/lib/utils";
+import { toMemberColor } from "@/lib/memberPalette";
 import styles from "../Reservations.module.css";
 import { RESERVATION_BAR_CLASS } from "../reservationType";
 
 const WEEKDAY_LABELS = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"];
 const TOTAL_CELLS = 42;
+// Vzorek „ty“ nese barvu přihlášeného člena (own), ostatní jsou neutrální: barva = kdo, tvar = typ (#758).
 const LEGEND = [
-  { label: "pevná", className: RESERVATION_BAR_CLASS.primary },
-  { label: "ty", className: `${RESERVATION_BAR_CLASS.primary} ${styles.calBarOwn}` },
-  { label: "předběžná", className: RESERVATION_BAR_CLASS.soft },
+  { label: "pevná", className: RESERVATION_BAR_CLASS.primary, own: false },
+  { label: "ty", className: `${RESERVATION_BAR_CLASS.primary} ${styles.calBarOwn}`, own: true },
+  { label: "předběžná", className: RESERVATION_BAR_CLASS.soft, own: false },
 ];
 
 function toDateStr(d: Date): string {
@@ -91,6 +93,13 @@ export function CalendarGrid({
 
     return items;
   }, [month, year]);
+
+  const ownColor = useMemo(() => {
+    // Barva z vlastní rezervace nebo dovolené; bez nich zůstane vzorek neutrální.
+    const color = reservations.find((r) => r.userId === currentUserId)?.userColor
+      ?? availabilities.find((a) => a.userId === currentUserId)?.userColor;
+    return color ? toMemberColor(color) : null;
+  }, [reservations, availabilities, currentUserId]);
 
   const todayMidnight = useMemo(() => {
     const t = new Date();
@@ -258,10 +267,14 @@ export function CalendarGrid({
       </div>
 
       {/* Legenda pruhů (#213): vzorky nesou stejné třídy jako pruhy v mřížce. */}
-      <ul role="list" aria-label="Legenda kalendáře" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-(--text-muted)">
-        {LEGEND.map(({ label, className }) => (
+      <ul role="list" aria-label="Legenda kalendáře" className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-(--text-muted)">
+        {LEGEND.map(({ label, className, own }) => (
           <li key={label} className="flex items-center gap-2">
-            <span aria-hidden="true" className={`${styles.legendSwatch} ${className}`} />
+            <span
+              aria-hidden="true"
+              className={`${styles.legendSwatch} ${className}`}
+              style={own && ownColor ? ({ "--bar-color": ownColor } as React.CSSProperties) : undefined}
+            />
             {label}
           </li>
         ))}
