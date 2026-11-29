@@ -26,7 +26,7 @@ const openPicker = (user: ReturnType<typeof userEvent.setup>, label = 'Příjezd
 /** matchMedia jen pro vyjmenované dotazy; jsdom ho sám nemá (useMediaQuery pak vrací false = desktop). */
 const stubMedia = (...matching: string[]) => vi.stubGlobal('matchMedia', (query: string) => ({ matches: matching.includes(query), addEventListener: vi.fn(), removeEventListener: vi.fn() }))
 
-afterEach(() => { vi.unstubAllGlobals() })
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 describe('výběr data (#762)', () => {
   it('tlačítko u pole otevře kalendář s českými dny, výběr dne zapíše datum a vrátí fokus do pole', async () => {
@@ -114,6 +114,9 @@ describe('výběr data (#762)', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Příjezd – vyber den' })
     expect(within(sheet).getByTestId('modal-card')).toBeInTheDocument()
     await waitFor(() => expect(day('čtvrtek 12. srpna 2027')).toHaveFocus())
+    // Modal přesouvá fokus na první pole až po 50 ms; den ho musí udržet i potom.
+    await new Promise((r) => setTimeout(r, 120))
+    expect(day('čtvrtek 12. srpna 2027')).toHaveFocus()
 
     await user.click(day('sobota 14. srpna 2027'))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
