@@ -185,10 +185,10 @@
     flex: 1;
     min-width: 0;
     min-height: 0;
-    max-width: 1440px;
-    /* čitelná šířka (G1), po stranách zůstává pozadí. Strop 1440 px drží mezeru
-       u sidebaru na širokých monitorech přirozenou (#205, mock 01b: cap ~78 %) */
-    margin: 0 auto;
+    /* Obsah leží u sidebaru ve stejné mezeře 20 px jako sidebar od okraje okna, volné místo
+       jde doprava (#763). Strop čitelné šířky (G1) 1720 px = 1680 px obsahu: na 1920 px obsah
+       vyplní místo vedle menu, na širším monitoru se karty dál neroztahují. */
+    max-width: 1720px;
     padding: 0 20px 20px;
   }
 }

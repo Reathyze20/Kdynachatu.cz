@@ -260,3 +260,49 @@ describe('Kalendář — měsíční mřížka se neořezává (#505)', () => {
     expect(declarationsAt(reservationsCssRaw, '.page', width).get('overflow-y')).toBe('auto')
   })
 })
+
+/** Výsledná levá strana `margin` / `padding` pro `selector` na dané šířce (shorthand i longhand, poslední vyhrává). */
+function inlineStartAt(css: string, selector: string, width: number, box: 'margin' | 'padding'): string | undefined {
+  let start: string | undefined
+  for (const rule of rulesAt(css, selector, width)) {
+    for (const decl of rule.body.split(';')) {
+      const i = decl.indexOf(':')
+      if (i < 0) continue
+      const prop = decl.slice(0, i).trim()
+      const parts = decl.slice(i + 1).replace('!important', '').trim().split(/\s+/)
+      if (prop === box) start = parts[3] ?? parts[1] ?? parts[0]
+      else if (prop === `${box}-inline`) start = parts[0]
+      else if (prop === `${box}-left` || prop === `${box}-inline-start`) start = parts[0]
+    }
+  }
+  return start
+}
+
+// Na monitoru širším než sidebar + strop se obsah centroval a u menu vznikl prázdný pruh (#763).
+// Obsah leží u sidebaru v konstantní mezeře, volné místo jde doprava; strop čitelné šířky zůstává.
+describe('Desktop rám — obsah leží u sidebaru (#763)', () => {
+  const desktopWidths = [768, 1366, 1920, 2560]
+  // Sidebar od 1024 px: 216 px + 20 px okraj vlevo (nav.css)
+  const SIDEBAR_OUTER = 236
+
+  it.each(desktopWidths)('na šířce %i px se obsah rámu necentruje', (width) => {
+    expect(inlineStartAt(layoutCssRaw, '.app-shell-body', width, 'margin') ?? '0').not.toBe('auto')
+  })
+
+  it.each(desktopWidths)('na šířce %i px se Přehled v rámu necentruje', (width) => {
+    expect(inlineStartAt(dashboardCssRaw, '.nordic-dashboard', width, 'margin') ?? '0').not.toBe('auto')
+  })
+
+  it('mezera mezi sidebarem a obsahem je na všech desktopových šířkách stejná', () => {
+    const gaps = new Set(desktopWidths.map((width) => inlineStartAt(layoutCssRaw, '.app-shell-body', width, 'padding')))
+    expect(gaps.size).toBe(1)
+    expect([...gaps][0]).toMatch(/px|var\(--space-/)
+  })
+
+  it('strop čitelné šířky zůstává: na 1920 px obsah vyplní místo vedle menu, na 2560 px ne', () => {
+    const cap = declarationsAt(layoutCssRaw, '.app-shell-body', 2560).get('max-width') ?? 'none'
+    expect(cap).toMatch(/^\d+px$/)
+    expect(parseInt(cap, 10)).toBeGreaterThanOrEqual(1920 - SIDEBAR_OUTER)
+    expect(parseInt(cap, 10)).toBeLessThan(2560 - SIDEBAR_OUTER)
+  })
+})
