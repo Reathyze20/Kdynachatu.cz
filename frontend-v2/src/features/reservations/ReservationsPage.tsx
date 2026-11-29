@@ -3,7 +3,7 @@
  *
  * Hlavička: PageHeader „Rezervace“ s primární akcí „Nová rezervace“ (jediné h1).
  * Layout (TwoColumnLayout, #209):
- *   Main  — CalendarGrid + QuickStats
+ *   Main  — řetězec turnusu (#211) + CalendarGrid + QuickStats
  *   Aside — ReservationList | ReservationDetail (landmark „Rezervace")
  */
 import { useState, useEffect, useRef } from "react";
@@ -30,8 +30,11 @@ import { Modal } from "@/components/shared/Modal";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { TwoColumnLayout } from "@/components/layout/TwoColumnLayout";
+import { Card } from "@/components/shared/Card";
+import { TurnusChainLine } from "@/components/shared/TurnusChainLine";
+import { buildTurnusChain } from "@/lib/turnusChain";
 import styles from "./Reservations.module.css";
-import { isIsoDateInRange, nightsBetween, nightsLabel } from "@/lib/dateUtils";
+import { getLocalTodayIso, isIsoDateInRange, nightsBetween, nightsLabel } from "@/lib/dateUtils";
 import { formatDateRange } from "@/lib/format";
 
 /** Filter reservations that intersect with the given calendar month */
@@ -281,6 +284,18 @@ export function ReservationsPage() {
 
   const choiceNights = choiceFrom && choiceTo ? nightsBetween(choiceFrom, choiceTo) : 0;
 
+  // Řetězec turnusu nad kalendářem (#211), stejný výpočet jako Přehled. Rezervace bez typu je pevná, jako v detailu.
+  const chain = buildTurnusChain(
+    allReservations.map((r) => ({
+      id: r.id, from: r.from, to: r.to, status: r.status ?? "primary", username: r.username, isMine: r.userId === user?.userId,
+    })),
+    getLocalTodayIso(),
+  );
+  const showChainStay = (id: string) => {
+    const stay = allReservations.find((r) => r.id === id);
+    if (stay) showDetail(stay);
+  };
+
   // ── Render ─────────────────────────────────────────────────────────────
   return (
     <div className={pageClass} data-testid="reservations-page" data-reservations-state="ready">
@@ -319,6 +334,11 @@ export function ReservationsPage() {
           </div>
         }
       >
+        {chain.length > 0 && (
+          <Card flush className="mb-3 shrink-0 p-1">
+            <TurnusChainLine nodes={chain} onSelect={showChainStay} />
+          </Card>
+        )}
         <ErrorBoundary
           FallbackComponent={(props) => (
             <FeatureErrorFallback {...props} title="Kalendář rezervací se nepodařilo načíst" />
