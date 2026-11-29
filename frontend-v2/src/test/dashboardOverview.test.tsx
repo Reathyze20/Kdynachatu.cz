@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,6 +10,7 @@ import { Toast } from '@/components/shared/Toast'
 import apiClient from '@/api/client'
 import type { InternalAxiosRequestConfig } from 'axios'
 import { checkoutPath } from '@/api/reservations'
+import { PROFILE_KEY } from '@/api/auth'
 import { enqueueMutation } from '@/lib/offlineQueue'
 import type { AttentionItem, CabinSettings, DashboardReservationsData, DashboardShoppingData, UpcomingReservation } from '@/api/dashboard'
 
@@ -1158,8 +1159,9 @@ describe('Přehled: bloky podle uloženého rozložení (#769)', () => {
     weather.current = { temp: 5, description: 'Zataženo', stormAlert: { day: 'Zítra', description: 'Bouřka' } }
     responses.set('/users/me', { dashboardPrefs: { ...ALL_BLOCKS, layout } })
     responses.set('/reservations', { reservations: [calendarStay('r-eva', 'Eva', '2026-12-14', '2026-12-16'), calendarStay('r-ida', 'Ida', '2026-12-20', '2026-12-22')], availabilities: [] })
-    renderOverview(reservations({ lastStay, upcomingReservations: [upcoming('r-eva', 'Eva', '2026-12-14', '2026-12-16')], myNextReservation: { from: '2026-12-14', to: '2026-12-16', purpose: 'Víkend' } }))
+    const qc = renderOverview(reservations({ lastStay, upcomingReservations: [upcoming('r-eva', 'Eva', '2026-12-14', '2026-12-16')], myNextReservation: { from: '2026-12-14', to: '2026-12-16', purpose: 'Víkend' } }))
     await screen.findByRole('region', { name: 'Důležité' })
+    return qc
   }
   // Pořadí bloků v DOM
   const order = async (blocks: Block[]) => {
@@ -1192,10 +1194,10 @@ describe('Přehled: bloky podle uloženého rozložení (#769)', () => {
     expect(tray.compareDocumentPosition(BLOCK.noticeboard()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('host má výchozí rozložení', async () => {
+  it('host má výchozí rozložení, i když je rozložení v cache profilu', async () => {
     auth.isGuest = true
-    await renderWithLayout(CUSTOM)
-    await screen.findByRole('region', { name: 'Na chatě teď' })
+    const qc = await renderWithLayout(null)
+    act(() => qc.setQueryData(PROFILE_KEY, { dashboardPrefs: { layout: { left: ['important', 'now'], right: [] } } }))
     expect(await order(['now', 'important'])).toEqual(['now', 'important'])
   })
 })

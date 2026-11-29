@@ -80,6 +80,7 @@ export function effectiveDashboardLayout(stored: DashboardPrefs | null | undefin
     return { left: [...DEFAULT_DASHBOARD_LAYOUT.left], right: [...DEFAULT_DASHBOARD_LAYOUT.right] };
   }
   const seen = new Set<DashboardBlockId>();
+  // Známé id projde jen poprvé (seen.add si ho zapamatuje)
   const keep = (ids: unknown[]) => ids.filter((id): id is DashboardBlockId => isBlockId(id) && !seen.has(id) && !!seen.add(id));
   const result: DashboardLayout = { left: keep(layout.left), right: keep(layout.right) };
   for (const side of ["left", "right"] as const) {

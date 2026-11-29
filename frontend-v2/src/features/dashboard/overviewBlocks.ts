@@ -3,6 +3,7 @@
  * Vždy: hlavička, Kdo jede, Důležité a Visí na tobě (prázdné se nevykreslí samy). Banner zazimování,
  * souhrnná chyba, aktivační checklist správce a instalační karta jdou podle situace, bez přepínače.
  * Volitelné bloky podle efektivních preferencí uživatele (`GET /users/me`) a dat; host personalizaci nemá.
+ * Pořadí přesouvatelných bloků ve dvou sloupcích dává `effectiveLayout` (#769).
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { authApi, PROFILE_KEY, type DashboardBlockId, type DashboardLayout, type DashboardPrefs, type UserProfile } from "@/api/auth";
@@ -52,6 +53,7 @@ export function effectiveLayout(stored: DashboardPrefs | null | undefined): Dash
     return { left: [...DEFAULT_LAYOUT.left], right: [...DEFAULT_LAYOUT.right] };
   }
   const seen = new Set<unknown>();
+  // Známé id projde jen poprvé (seen.add si ho zapamatuje)
   const keep = (ids: unknown[]) => ids.filter((id): id is DashboardBlockId => BLOCK_IDS.includes(id) && !seen.has(id) && !!seen.add(id));
   const result: DashboardLayout = { left: keep(layout.left), right: keep(layout.right) };
   for (const side of ["left", "right"] as const) {

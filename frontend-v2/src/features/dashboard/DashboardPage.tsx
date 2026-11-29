@@ -8,7 +8,7 @@ import type { CabinSettings, DashboardActivationData, DashboardReservationsData,
 import { DashboardActivationSchema, DashboardReservationsSchema, DashboardShoppingSchema, DashboardNotesSchema } from "@/api/schemas";
 import { ActiveReservation, SinceLastCard } from "./ActiveReservation";
 import { CabinScene } from "./CabinScene";
-import { effectiveLayout, overviewBlocks, useDashboardPrefs, type OverviewBlocks } from "./overviewBlocks";
+import { effectiveLayout, overviewBlocks, useDashboardPrefs } from "./overviewBlocks";
 import type { DashboardBlockId } from "@/api/auth";
 import { useSceneMode } from "./sceneMode";
 import { AdminActivationChecklist } from "./AdminActivationChecklist";
@@ -126,9 +126,6 @@ const cardVariants = {
 };
 
 // ─── DashboardPage ────────────────────────────────────────────────────
-
-/** Vykreslí se blok rozložení? Na chatě teď a Důležité vždy (prázdné Důležité se skryje samo), ostatní podle `overviewBlocks`. */
-const isShown = (id: DashboardBlockId, blocks: OverviewBlocks) => id === "now" || id === "important" || blocks[id];
 
 export function DashboardPage() {
   useDocumentTitle('Přehled');
@@ -403,7 +400,7 @@ export function DashboardPage() {
   );
 
   // Pravý sloupec rozložení (#769); pod 1024 px ho TwoColumnLayout složí pod levý. Bez viditelného bloku se nevykreslí.
-  const aside = layout.right.some((id) => isShown(id, blocks)) && (
+  const aside = layout.right.some((id) => !!blockNodes[id]) && (
     <div className="dashboard-aside" data-testid="dashboard-aside">
       {renderColumn(layout.right)}
     </div>
