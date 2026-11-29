@@ -8,6 +8,7 @@ import { rememberApiCorrelation } from '@/lib/observability'
 import { enqueueMutation, flushQueue, getQueueLength, isOfflineToastSuppressed, isQueueableRequest } from '@/lib/offlineQueue'
 import { markDataReceived } from '@/lib/dataFreshness'
 import { getActiveCabinId } from '@/lib/authStorage'
+import { isConnectionLost } from '@/lib/networkError'
 
 interface AuthErrorPayload {
   code?: string
@@ -125,7 +126,7 @@ apiClient.interceptors.response.use(
   },
   (error) => {
     // Network/SSL errors — no response at all
-    if (!error.response && (error.code === 'ERR_NETWORK' || error.message?.includes('Network Error'))) {
+    if (isConnectionLost(error)) {
       // Hromadná akce ohlásí zařazení i plnou frontu jedním souhrnem sama (#735)
       const quiet = isOfflineToastSuppressed(error.config?.url)
       // Mutace bez připojení → uložit do offline fronty, odešle se po reconnectu

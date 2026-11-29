@@ -26,6 +26,16 @@ export function isNetworkError(err: unknown): boolean {
   return false
 }
 
+/**
+ * Spojení vypadlo (`ERR_NETWORK`). Jen takový request se api/client.ts pokusí uložit do offline fronty;
+ * timeout nebo zrušení (`ECONNABORTED`, `ERR_CANCELED`) je síťová chyba, ale do fronty nejde (#735).
+ */
+export function isConnectionLost(err: unknown): boolean {
+  const error = err as { response?: unknown; code?: string; message?: string } | null
+  return typeof error === 'object' && error !== null && !error.response
+    && (error.code === 'ERR_NETWORK' || !!error.message?.includes('Network Error'))
+}
+
 export function getNetworkAwareLoadMessage(
   err: unknown,
   fallback = 'Data se teď nepodařilo načíst. Zkus to prosím znovu.',
