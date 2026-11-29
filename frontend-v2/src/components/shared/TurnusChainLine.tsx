@@ -16,18 +16,17 @@ interface TurnusChainLineProps {
   nodes: TurnusChainNode[]
   /** Klepnutí na uzel s pobytem, dostane id pobytu. */
   onSelect: (stayId: string) => void
-  className?: string
 }
 
-export function TurnusChainLine({ nodes, onSelect, className }: TurnusChainLineProps) {
+export function TurnusChainLine({ nodes, onSelect }: TurnusChainLineProps) {
   if (nodes.length === 0) return null
   return (
-    <ol aria-label="Kdo je na chatě teď a kdo přijede" className={cn('m-0 flex list-none items-center gap-1 p-0', className)}>
+    <ol aria-label="Kdo je na chatě teď a kdo přijede" className="m-0 flex list-none items-center gap-1 p-0">
       {nodes.map(({ kind, stay }) => {
         const content = (
           <>
             <span className="sr-only">{`${KIND_LABEL[kind]}:`}</span>{' '}
-            <span className="max-w-full truncate text-body font-semibold text-(--text-main)">
+            <span className="max-w-full truncate text-card-title text-(--text-main)">
               {stay ? (stay.isMine ? 'Ty' : stay.username) : 'Volno'}
             </span>
             {kind === 'now' || !stay ? (

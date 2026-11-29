@@ -291,7 +291,7 @@ export function ReservationsPage() {
     })),
     getLocalTodayIso(),
   );
-  const showChainStay = (id: string) => {
+  const openChainStayDetail = (id: string) => {
     const stay = allReservations.find((r) => r.id === id);
     if (stay) showDetail(stay);
   };
@@ -334,9 +334,10 @@ export function ReservationsPage() {
           </div>
         }
       >
+        {/* Hustá karta: jeden řádek uzlů, plné p-4 md:p-6 by kalendáři zbytečně ubralo výšku. */}
         {chain.length > 0 && (
-          <Card flush className="mb-3 shrink-0 p-1">
-            <TurnusChainLine nodes={chain} onSelect={showChainStay} />
+          <Card flush className="mb-4 shrink-0 p-2 md:mb-6">
+            <TurnusChainLine nodes={chain} onSelect={openChainStayDetail} />
           </Card>
         )}
         <ErrorBoundary
