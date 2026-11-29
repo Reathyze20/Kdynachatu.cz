@@ -21,6 +21,7 @@ export function EditOverview({ onWriteNote }: EditOverviewProps) {
   const [open, setOpen] = useState(false);
   return (
     <>
+      {/* Na mobilu jako size="icon" (48 px, ikona 20 px), od md ikona s textem; Button variantu s přepnutím nemá */}
       <Button
         variant="ghost"
         aria-label="Upravit Přehled"
