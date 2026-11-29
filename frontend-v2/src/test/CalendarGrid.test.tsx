@@ -1,5 +1,5 @@
-import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { beforeEach, afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CalendarGrid } from '@/features/reservations/calendar/CalendarGrid'
 import type { Reservation, UserAvailability } from '@/api/reservations'
@@ -190,5 +190,80 @@ describe('CalendarGrid: drag, keyboard, bars', () => {
     expect(props.onDaySelect).toHaveBeenCalledWith('2026-05-14')
     expect(props.onRangeStartSet).not.toHaveBeenCalled()
     expect(props.onRangeComplete).not.toHaveBeenCalled()
+  })
+})
+
+// Review #751: pero, zrušený tah, pruh jako začátek tahu a stav příjezdu pro čtečku.
+describe('CalendarGrid: drag edge cases', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-04-01T09:00:00'))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  const cell = (date: string) => document.querySelector(`[data-date="${date}"]`) as HTMLElement
+  const stay = { id: 'r-1', userId: 'u-2', username: 'Petr', from: '2026-05-14', to: '2026-05-16', purpose: 'Víkend' } as Reservation
+
+  it('a pen drag releases the implicit capture of the pressed element and completes the range', () => {
+    // jsdom implicitní capture pera nemá: stisknutý prvek ji tu drží, dokud ji kód neuvolní.
+    const captured = new Set<Element>()
+    const released: Element[] = []
+    const original = { has: Element.prototype.hasPointerCapture, release: Element.prototype.releasePointerCapture }
+    Element.prototype.hasPointerCapture = function (this: Element) { return captured.has(this) }
+    Element.prototype.releasePointerCapture = function (this: Element) { captured.delete(this); released.push(this) }
+    onTestFinished(() => {
+      Element.prototype.hasPointerCapture = original.has
+      Element.prototype.releasePointerCapture = original.release
+    })
+    const props = createProps()
+    render(<CalendarGrid {...props} />)
+    const pressed = within(cell('2026-05-12')).getByRole('button')
+    captured.add(pressed)
+    // user-event pero nezná, proto přímo pointer eventy.
+    fireEvent.pointerDown(pressed, { pointerType: 'pen', pointerId: 2, button: 0 })
+    fireEvent.pointerUp(cell('2026-05-15'), { pointerType: 'pen', pointerId: 2, button: 0 })
+
+    expect(released).toEqual([pressed])
+    expect(props.onRangeComplete).toHaveBeenCalledWith('2026-05-12', '2026-05-15')
+  })
+
+  it('a cancelled pointer gesture clears the drag preview', async () => {
+    const props = createProps()
+    render(<CalendarGrid {...props} />)
+    const user = userEvent.setup()
+
+    await user.pointer([{ keys: '[MouseLeft>]', target: cell('2026-05-12') }, { target: cell('2026-05-15') }])
+    expect(cell('2026-05-12')).toHaveAttribute('data-range', 'start')
+    fireEvent.pointerCancel(window)
+
+    expect(cell('2026-05-12')).not.toHaveAttribute('data-range')
+    expect(cell('2026-05-14')).not.toHaveAttribute('data-range')
+    await user.pointer({ keys: '[/MouseLeft]', target: cell('2026-05-15') })
+    expect(props.onRangeComplete).not.toHaveBeenCalled()
+  })
+
+  it('a mouse press or drag starting on a bar does not start or complete a range', async () => {
+    const props = createProps({ reservations: [stay] })
+    render(<CalendarGrid {...props} />)
+    const user = userEvent.setup()
+    const bar = within(cell('2026-05-14')).getByTitle('Petr (Víkend)')
+
+    await user.pointer([{ keys: '[MouseLeft>]', target: bar }, { target: cell('2026-05-18') }])
+    expect(cell('2026-05-14')).not.toHaveAttribute('data-range')
+    await user.pointer({ keys: '[/MouseLeft]', target: cell('2026-05-18') })
+
+    expect(props.onRangeComplete).not.toHaveBeenCalled()
+    expect(props.onRangeStartSet).not.toHaveBeenCalled()
+  })
+
+  it('the screen reader hears which day is the picked arrival', () => {
+    render(<CalendarGrid {...createProps({ rangeStart: '2026-05-12', selectedDay: '2026-05-12' })} />)
+
+    expect(screen.getByRole('button', { name: 'úterý 12. května, volno, vybraný příjezd' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'středa 13. května, volno' })).toBeInTheDocument()
   })
 })

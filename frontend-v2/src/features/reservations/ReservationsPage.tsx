@@ -154,11 +154,11 @@ export function ReservationsPage() {
   // Escape → clear calendar range selection
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && cal.rangeStart) { cal.clearRange(); setSelectedDay(null); }
+      if (e.key === "Escape" && cal.rangeStart) cancelRange();
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [cal]);
+  });
 
   // Open choice modal to decide between Reservation or Availability
   const handleRangeComplete = (from: string, to: string) => {
