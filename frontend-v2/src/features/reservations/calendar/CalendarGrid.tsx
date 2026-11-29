@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getDaysInMonth, getDay, format } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { CalendarCell } from "./CalendarCell";
@@ -119,9 +119,7 @@ export function CalendarGrid({
     }
   };
 
-  const rangeTitle = rangeStart
-    ? `Příjezd: ${formatLongDate(rangeStart)} — vyber odjezd`
-    : selectedDay ? `Vybraný den: ${formatLongDate(selectedDay)}` : "";
+  const chipDay = rangeStart ?? selectedDay;
 
   const handleHover = (dateStr: string) => {
     if (previewStart && dateStr > previewStart) {
@@ -138,12 +136,27 @@ export function CalendarGrid({
   const handleDragStart = (e: React.PointerEvent<HTMLElement>, dateStr: string, isOtherMonth: boolean) => {
     if (e.pointerType === "touch" || e.button !== 0 || isOtherMonth) return;
     if (new Date(dateStr + "T00:00:00") < todayMidnight) return;
-    // Pero má implicitní capture – bez uvolnění by pointerup dostala jen počáteční buňka.
-    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    // Pruh otevírá detail a „+N“ filtr dne, tah z nich nezačíná.
+    const pressed = e.target as Element;
+    if (pressed.closest(`.${styles.calBar}`)) return;
+    // Pero má implicitní capture na stisknutém prvku – bez uvolnění by pointerup dostal jen on.
+    if (pressed.hasPointerCapture?.(e.pointerId)) pressed.releasePointerCapture(e.pointerId);
     setDragFrom(dateStr);
-    // Tah končí puštěním kdekoli, i mimo kalendář; buňka pod kurzorem ho stihne dokončit dřív.
-    window.addEventListener("pointerup", () => setDragFrom(null), { once: true });
   };
+
+  // Tah končí puštěním nebo zrušením kdekoli, i mimo kalendář; buňka pod kurzorem
+  // ho při puštění stihne dokončit dřív (React běží před posluchačem na window).
+  useEffect(() => {
+    if (!dragFrom) return;
+    const end = () => setDragFrom(null);
+    const cancel = () => { setDragFrom(null); setRangeHoverDate(null); };
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", cancel);
+    return () => {
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", cancel);
+    };
+  }, [dragFrom]);
 
   const handleDragEnd = (dateStr: string) => {
     if (!dragFrom || dateStr <= dragFrom) return;
@@ -168,9 +181,11 @@ export function CalendarGrid({
           </button>
         </div>
         <div className={styles.calendarStats}>
-          {rangeStart || selectedDay ? (
+          {chipDay ? (
             <div className={styles.selectionChip} data-testid="calendar-selection-chip">
-              <span className={styles.selectionChipText}>{rangeTitle}</span>
+              <span className={styles.selectionChipText}>
+                {rangeStart ? `Příjezd: ${formatLongDate(rangeStart)} — vyber odjezd` : `Vybraný den: ${formatLongDate(chipDay)}`}
+              </span>
               <button
                 type="button"
                 className={styles.selectionChipClear}

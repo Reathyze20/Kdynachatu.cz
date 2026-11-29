@@ -122,7 +122,7 @@ export function CalendarCell({
       <button
         type="button"
         className={`${styles.dayNum} ${styles.dayButton} ${isOtherMonth ? styles.otherMonthDayNum : ""} ${isPast ? styles.pastDateDayNum : ""}`}
-        aria-label={`${formatLongDate(dateStr, { weekday: true })}, ${occupancy}`}
+        aria-label={`${formatLongDate(dateStr, { weekday: true })}, ${occupancy}${isRangeStart ? ", vybraný příjezd" : ""}`}
         aria-disabled={isPast || undefined}
       >
         {date.getDate()}
