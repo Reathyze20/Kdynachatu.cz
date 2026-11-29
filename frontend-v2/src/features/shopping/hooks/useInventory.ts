@@ -13,7 +13,7 @@ import { inventoryApi, shoppingApi, type InventoryItem, type ShoppingList } from
 import { showToast } from '@/lib/toast'
 import { formatCount } from '@/lib/format'
 import { handleMutationError } from '@/lib/mutationError'
-import { isNetworkError } from '@/lib/networkError'
+import { isConnectionLost, isNetworkError } from '@/lib/networkError'
 import { isQueuedOffline } from '@/lib/offlineQueue'
 import { SHOPPING_KEY } from './useShoppingLists'
 
@@ -136,7 +136,8 @@ interface BulkAddResult {
 function showBulkAddResult({ listName, failed, queueFull, queued }: BulkAddResult) {
   if (failed.length > 0) {
     const retry = queueFull ? 'Offline fronta je plná, zkus to znovu po obnovení připojení.' : 'Zkus to znovu.'
-    showToast({ title: 'Některé zásoby se nepodařilo přidat do nákupu', detail: `${failed.map(i => i.name).join(', ')}. ${retry}` }, 'error')
+    const waiting = queued > 0 ? ` ${formatCount(queued, 'zásoba čeká', 'zásoby čekají', 'zásob čeká')} ve frontě na připojení.` : ''
+    showToast({ title: 'Některé zásoby se nepodařilo přidat do nákupu', detail: `${failed.map(i => i.name).join(', ')}. ${retry}${waiting}` }, 'error')
   } else if (queued > 0) {
     const count = formatCount(queued, 'zásoba se přidá', 'zásoby se přidají', 'zásob se přidá')
     showToast({ title: 'Uloženo do fronty', detail: `Jsi offline. ${count} do seznamu „${listName}“ po obnovení připojení.` }, 'info')
@@ -159,8 +160,8 @@ export function useBulkAddToCart() {
           if (isQueuedOffline(err)) result.queued += 1
           else if (!isConflict(err)) {
             result.failed.push(item)
-            // Síťová chyba bez zařazení do fronty = fronta je plná
-            if (isNetworkError(err)) result.queueFull = true
+            // Výpadek spojení, který interceptor nezařadil do fronty = fronta je plná
+            if (isConnectionLost(err)) result.queueFull = true
           }
         }
       }

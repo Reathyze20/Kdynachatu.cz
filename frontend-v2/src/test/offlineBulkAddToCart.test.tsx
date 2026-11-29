@@ -71,9 +71,30 @@ describe('Vše do nákupu offline (#735)', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(getQueueLength()).toBe(100)
     expect(vi.mocked(showToast).mock.calls).toEqual([
-      [{ title: 'Některé zásoby se nepodařilo přidat do nákupu', detail: 'Cukr. Offline fronta je plná, zkus to znovu po obnovení připojení.' }, 'error'],
+      [{
+        title: 'Některé zásoby se nepodařilo přidat do nákupu',
+        detail: 'Cukr. Offline fronta je plná, zkus to znovu po obnovení připojení. 1 zásoba čeká ve frontě na připojení.',
+      }, 'error'],
     ])
     expect(inCart(qc)).toEqual({ Káva: true, Cukr: false })
+  })
+
+  it('jiná chyba bez odpovědi (timeout) nehlásí plnou frontu a souhrn řekne, kolik zásob čeká ve frontě', async () => {
+    const items = [...pantry, stock('s-sul', 'Sůl')]
+    apiClient.defaults.adapter = async (config) => {
+      if (config.url?.includes('s-cukr')) throw new AxiosError('timeout of 0ms exceeded', 'ECONNABORTED', config)
+      return offline(config)
+    }
+    const { qc, result } = renderBulkAdd()
+    qc.setQueryData(INVENTORY_KEY, items)
+
+    result.current.mutate({ items, target: { list } })
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(vi.mocked(showToast).mock.calls).toEqual([
+      [{ title: 'Některé zásoby se nepodařilo přidat do nákupu', detail: 'Cukr. Zkus to znovu. 2 zásoby čekají ve frontě na připojení.' }, 'error'],
+    ])
+    expect(inCart(qc)).toEqual({ Káva: true, Cukr: false, Sůl: true })
   })
 
   it('jednotlivá změna offline dál ukáže toast „Uloženo do fronty“', async () => {
