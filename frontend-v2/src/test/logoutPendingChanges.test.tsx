@@ -8,7 +8,7 @@ import { authApi } from '@/api/auth'
 import { AuthProvider } from '@/context/AuthContext'
 import { ProfileDrawer } from '@/components/layout/ProfileDrawer'
 import { SidebarProfileMenu } from '@/components/layout/SidebarProfileMenu'
-import { enqueueMutation, getQueueLength } from '@/lib/offlineQueue'
+import { enqueueMutation, flushQueue, getQueueLength, getRejection } from '@/lib/offlineQueue'
 import { showToast } from '@/lib/toast'
 import type { ReactElement } from 'react'
 
@@ -94,6 +94,20 @@ describe('Odhlášení s neodeslanými offline změnami (#537)', () => {
     expect(within(dialog).getByRole('button', { name: 'Zahodit a odhlásit' })).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Zrušit' })).toBeInTheDocument()
     expect(localStorage.getItem('authToken')).toBe('t-u-jana')
+  })
+
+  it('odhlášení s prázdnou frontou zahodí odmítnutou předávku i s texty (#736)', async () => {
+    const path = '/reservations/r-1/checkout'
+    enqueueMutation({ method: 'patch', url: path, data: { checkoutState: { note: 'Klíč u souseda' } }, headers: {} } as InternalAxiosRequestConfig)
+    api.request.mockRejectedValue(new AxiosError('Not Found', 'ERR_BAD_REQUEST', undefined, null, { status: 404, data: {} } as AxiosResponse))
+    await flushQueue()
+    expect(getRejection('patch', path)).toBeDefined()
+
+    await clickSidebarLogout()
+
+    expect(await screen.findByRole('heading', { name: 'Přihlašovací stránka' })).toBeInTheDocument()
+    signIn('u-jana')
+    expect(getRejection('patch', path)).toBeUndefined()
   })
 
   it('„Zrušit“ zavře dotaz, neodhlásí a změny nechá ve frontě', async () => {
