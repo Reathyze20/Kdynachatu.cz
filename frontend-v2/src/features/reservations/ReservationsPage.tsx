@@ -294,7 +294,9 @@ export function ReservationsPage() {
     if (stay) showDetail(stay);
   };
   // Na desktopu řádek nahoře v panelu, na mobilu v kartě kalendáře nad mřížkou; samostatná karta to není (#759).
-  const chainLine = chain.length > 0 ? <TurnusChainLine nodes={chain} onSelect={openChainStayDetail} /> : null;
+  const chainLine = chain.length > 0 && (
+    <div className="mb-3 shrink-0 border-b border-rule-soft pb-2"><TurnusChainLine nodes={chain} onSelect={openChainStayDetail} /></div>
+  );
 
   // ── Render ─────────────────────────────────────────────────────────────
   return (
@@ -304,7 +306,7 @@ export function ReservationsPage() {
         asideLabel="Rezervace"
         aside={
           <div ref={sidebarRef} className={styles.listContainer} data-testid="reservations-sidebar">
-            {isWideDesktop && chainLine && <div className="mb-3 shrink-0 border-b border-rule-soft pb-2">{chainLine}</div>}
+            {isWideDesktop && chainLine}
             <div className={styles.listScroll}>
               {selectedReservation ? (
                 <ReservationDetail
@@ -357,7 +359,7 @@ export function ReservationsPage() {
             onShowDetail={showDetail}
             onDaySelect={handleDaySelect}
             onDayClear={() => setSelectedDay(null)}
-            topRow={isWideDesktop ? null : chainLine}
+            topRow={!isWideDesktop && chainLine}
           />
         </ErrorBoundary>
       </TwoColumnLayout>

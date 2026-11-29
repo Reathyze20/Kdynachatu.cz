@@ -183,7 +183,7 @@ export function CalendarGrid({
 
   return (
     <div className={styles.calendarCard} data-testid="calendar-card">
-      {topRow && <div className="mb-3 border-b border-rule-soft pb-2">{topRow}</div>}
+      {topRow}
       {/* Header */}
       <div className={styles.calendarHeaderBar}>
         <div className={styles.calendarNav}>
