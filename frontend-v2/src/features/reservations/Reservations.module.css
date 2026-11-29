@@ -20,11 +20,24 @@
   .page {
     overflow-y: auto;
   }
+
+  /* Panel nenatahuje dvousloupcový rám: má výšku řádku a jeho seznam scrolluje uvnitř (#759). */
+  .listContainer {
+    contain: size;
+  }
+}
+
+/* Nízký notebook: shell tu výšku okna nedrží (layout.css), drží ji stránka, ať panel zabere celou výšku.
+   100dvh bez horního odsazení #page-container a spodního .app-shell-body (2 × 20 px, #759). */
+@media (min-width: 1024px) and (max-height: 800px) {
+  .page {
+    min-height: calc(100dvh - 40px);
+  }
 }
 
 /* ── Calendar Card ─────────────────────────────────────────────────── */
 
-/* Karta má výšku svého obsahu: nestlačí se pod něj (#505) a neroztáhne se do prázdna (#758). */
+/* Karta se nestlačí pod obsah (#505). Na mobilu má výšku obsahu (#758), na desktopu vyplní sloupec a řádky mřížky se roztáhnou (#759). */
 .calendarCard {
   display: flex;
   flex-direction: column;
@@ -134,6 +147,11 @@
   overflow: hidden;
   /* overflow: hidden nuluje minimální výšku – bez toho flexbox mřížku stlačí a uřízne šestý týden (#505) */
   flex-shrink: 0;
+}
+
+@media (min-width: 1024px) {
+  .calendarCard, .calendarGridScroller { flex: 1 0 auto; }
+  .calendarGridScroller { display: flex; flex-direction: column; }
 }
 
 /* ── Stat Badges ───────────────────────────────────────────────────── */
@@ -805,68 +823,6 @@ button.btnReset {
   font-size: inherit;
   font-weight: inherit;
   color: inherit;
-}
-
-/* ── Month Navigator ───────────────────────────────────────────────── */
-
-.monthNav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-}
-
-.monthNavArrow {
-  all: unset;
-  cursor: pointer;
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  font-size: 1.2rem;
-  color: #64748b;
-  transition: background 0.15s, color 0.15s;
-}
-.monthNavArrow:hover {
-  background: #f1f5f9;
-  color: #1e3a28;
-}
-
-.monthNavLabel {
-  all: unset;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: #1e293b;
-  padding: 5px 12px;
-  border-radius: 10px;
-  transition: background 0.15s, color 0.15s;
-  letter-spacing: -0.01em;
-}
-.monthNavLabel:hover {
-  background: #f1f5f9;
-  color: #1e3a28;
-}
-
-.monthNavChevron {
-  color: #10b981;
-  transition: transform 0.2s;
-}
-.monthNavChevronOpen {
-  transform: rotate(180deg);
-}
-
-/* ── Stats Section ─────────────────────────────────────────────────── */
-
-.statsSection {
-  margin-top: 8px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid #e2e8f0;
 }
 
 .statPillRow {
@@ -1713,18 +1669,6 @@ button.btnReset {
   height: 32px;
 }
 
-.skeletonStatsBlock {
-  display: flex;
-  gap: var(--space-sm);
-}
-
-.skeletonStatPill {
-  composes: skeleton;
-  width: 90px;
-  height: 28px;
-  border-radius: var(--radius-full);
-}
-
 .skeletonGrid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -2074,17 +2018,6 @@ button.btnReset {
   .selectionChipClear {
     width: 40px;
     height: 40px;
-  }
-
-  .monthNavArrow {
-    width: 44px;
-    height: 44px;
-    font-size: 1.35rem;
-  }
-
-  .monthNavLabel {
-    min-height: 44px;
-    padding: 8px 14px;
   }
 
   .dayFilterChipClose {

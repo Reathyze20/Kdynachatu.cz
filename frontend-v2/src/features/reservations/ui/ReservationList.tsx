@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from "react";
-import { CalendarCheck, ChevronDown, EllipsisVertical, PenLine, Pencil, Trash2, X } from "lucide-react";
+import { CalendarCheck, EllipsisVertical, PenLine, Pencil, Trash2, X } from "lucide-react";
 import type { Reservation } from "@/api/reservations";
 import { motion, AnimatePresence } from "framer-motion";
 import { Modal } from "@/components/shared/Modal";
@@ -21,80 +21,6 @@ import css from "../Reservations.module.css";
 
 const NOTE_MAX_LENGTH = 180;
 
-// ── Month/year picker dropdown ──────────────────────────────────────
-function MonthPicker({
-  month,
-  year,
-  onSelect,
-  onClose,
-}: {
-  month: number;
-  year: number;
-  onSelect: (m: number, y: number) => void;
-  onClose: () => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [pickerYear, setPickerYear] = useState(year);
-
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [onClose]);
-
-  return (
-    <motion.div
-      ref={ref}
-      initial={{ opacity: 0, y: -6 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -6 }}
-      transition={{ duration: 0.15 }}
-      className="absolute top-full left-0 mt-2 z-(--z-dropdown) bg-sheet rounded-xl shadow-lift border border-rule-soft p-3 w-64"
-    >
-      <div className="flex items-center justify-between mb-2">
-        <button
-          type="button"
-          className="inline-flex size-(--touch-target-min) items-center justify-center rounded-lg text-body font-bold text-(--text-muted) transition-colors hover:bg-(--bg-hover) hover:text-(--text-main)"
-          onClick={() => setPickerYear((y) => y - 1)}
-          aria-label="Předchozí rok"
-        >
-          ‹
-        </button>
-        <span className="text-card-title text-(--text-main)">{pickerYear}</span>
-        <button
-          type="button"
-          className="inline-flex size-(--touch-target-min) items-center justify-center rounded-lg text-body font-bold text-(--text-muted) transition-colors hover:bg-(--bg-hover) hover:text-(--text-main)"
-          onClick={() => setPickerYear((y) => y + 1)}
-          aria-label="Další rok"
-        >
-          ›
-        </button>
-      </div>
-      <div className="grid grid-cols-3 gap-1">
-        {MONTH_NAMES.map((name, i) => {
-          const isActive = i === month && pickerYear === year;
-          return (
-            <button
-              key={i}
-              type="button"
-              onClick={() => { onSelect(i, pickerYear); onClose(); }}
-              className={`min-h-(--touch-target-min) rounded-lg px-1 py-2 text-label transition-colors ${
-                isActive
-                  ? "bg-primary text-primary-foreground"
-                  : "text-(--text-muted) hover:bg-accent hover:text-primary"
-              }`}
-            >
-              {name.slice(0, 3)}
-            </button>
-          );
-        })}
-      </div>
-    </motion.div>
-  );
-}
-
 // ── Main component ──────────────────────────────────────────────────
 
 interface Props {
@@ -103,7 +29,6 @@ interface Props {
   futureReservations?: Reservation[];
   month: number;
   year: number;
-  onMonthChange: (month: number, year: number) => void;
   onShowDetail: (r: Reservation) => void;
   selectedDay?: string | null;
   onClearDayFilter?: () => void;
@@ -122,7 +47,6 @@ export function ReservationList({
   futureReservations = [],
   month,
   year,
-  onMonthChange,
   onShowDetail,
   selectedDay,
   onClearDayFilter,
@@ -132,7 +56,6 @@ export function ReservationList({
   onEdit,
   onDelete,
 }: Props) {
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [noteModalOpen, setNoteModalOpen] = useState(false);
   const [noteText, setNoteText] = useState("");
   const [noteSaveError, setNoteSaveError] = useState<string | null>(null);
@@ -201,51 +124,9 @@ export function ReservationList({
     }
   };
 
-  const handlePrevMonth = () => {
-    if (month === 0) onMonthChange(11, year - 1);
-    else onMonthChange(month - 1, year);
-  };
-
-  const handleNextMonth = () => {
-    if (month === 11) onMonthChange(0, year + 1);
-    else onMonthChange(month + 1, year);
-  };
-
   return (
     <div className="flex flex-col h-full">
-      {/* ── A. Compact month navigator ── */}
-      <div className="relative">
-        <div className={css.monthNav}>
-          <button type="button" className={css.monthNavArrow} onClick={handlePrevMonth} aria-label="Předchozí měsíc">‹</button>
-          <button
-            type="button"
-            onClick={() => setPickerOpen((o) => !o)}
-            className={css.monthNavLabel}
-          >
-            {MONTH_NAMES[month]} {year}
-            <ChevronDown
-              size={16}
-              className={`${css.monthNavChevron} ${pickerOpen ? css.monthNavChevronOpen : ""}`}
-            />
-          </button>
-          <button type="button" className={css.monthNavArrow} onClick={handleNextMonth} aria-label="Další měsíc">›</button>
-        </div>
-        <AnimatePresence>
-          {pickerOpen && (
-            <MonthPicker
-              month={month}
-              year={year}
-              onSelect={onMonthChange}
-              onClose={() => setPickerOpen(false)}
-            />
-          )}
-        </AnimatePresence>
-      </div>
-
-      {/* ── B. Separator ── */}
-      <div className={css.statsSection} />
-
-      {/* ── C. View mode tab toggle ── */}
+      {/* Přepínač Měsíc / Nadcházející; měsíc vybírá jen navigace nad mřížkou (#759) */}
       {!selectedDay && (
         <div className={css.viewTabs}>
           <button
@@ -253,7 +134,7 @@ export function ReservationList({
             className={`${css.viewTab} ${viewMode === "month" ? css.viewTabActive : ""}`}
             onClick={() => setViewMode("month")}
           >
-            {MONTH_NAMES[month]} {year}
+            Měsíc
           </button>
           <button
             type="button"

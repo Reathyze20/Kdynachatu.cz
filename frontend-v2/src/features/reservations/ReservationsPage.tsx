@@ -1,9 +1,9 @@
 /**
  * ReservationsPage.tsx — stránka rezervací podle DESIGN.md (#460)
  *
- * Hlavička: PageHeader „Rezervace“ s primární akcí „Nová rezervace“ (jediné h1).
+ * Hlavička: PageHeader „Kalendář“ s primární akcí „Nová rezervace“ (jediné h1, #759).
  * Layout (TwoColumnLayout, #209):
- *   Main  — řetězec turnusu (#211) + CalendarGrid + QuickStats
+ *   Main  — CalendarGrid, jediná navigace měsíce; řetězec turnusu (#211) pod 1024 px v kartě, jinak nahoře v Aside (#759)
  *   Aside — ReservationList | ReservationDetail (landmark „Rezervace")
  */
 import { useState, useEffect, useRef } from "react";
@@ -15,7 +15,6 @@ import { ErrorBoundary } from "react-error-boundary";
 import { useReservationsData, fetchMissingSummary, useDeleteReservation } from "./hooks/useReservations";
 import { useCalendar } from "./hooks/useCalendar";
 import { CalendarGrid } from "./calendar/CalendarGrid";
-import { QuickStats } from "./ui/QuickStats";
 import { ReservationList } from "./ui/ReservationList";
 import { ReservationDetail } from "./ui/ReservationDetail";
 import { BookingForm } from "./ui/BookingForm";
@@ -30,7 +29,6 @@ import { Modal } from "@/components/shared/Modal";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { TwoColumnLayout } from "@/components/layout/TwoColumnLayout";
-import { Card } from "@/components/shared/Card";
 import { TurnusChainLine } from "@/components/shared/TurnusChainLine";
 import { buildTurnusChain } from "@/lib/turnusChain";
 import styles from "./Reservations.module.css";
@@ -69,7 +67,7 @@ const CHOICE_CLASS = "h-auto w-full justify-start gap-3 whitespace-normal rounde
 const CHOICE_ICON_CLASS = "flex size-10 shrink-0 items-center justify-center rounded-full";
 
 export function ReservationsPage() {
-  useDocumentTitle('Rezervace');
+  useDocumentTitle('Kalendář');
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, isGuest, isAdmin } = useAuth();
@@ -242,7 +240,7 @@ export function ReservationsPage() {
   const header = (
     <PageHeader
       className="shrink-0 px-4 md:px-0"
-      title="Rezervace"
+      title="Kalendář"
       primaryAction={{ label: "Nová rezervace", icon: Plus, onClick: () => openNewBooking() }}
     />
   );
@@ -284,7 +282,7 @@ export function ReservationsPage() {
 
   const choiceNights = choiceFrom && choiceTo ? nightsBetween(choiceFrom, choiceTo) : 0;
 
-  // Řetězec turnusu nad kalendářem (#211), stejný výpočet jako Přehled. Rezervace bez typu je pevná, jako v detailu.
+  // Řetězec turnusu (#211), stejný výpočet jako Přehled. Rezervace bez typu je pevná, jako v detailu.
   const chain = buildTurnusChain(
     allReservations.map((r) => ({
       id: r.id, from: r.from, to: r.to, status: r.status ?? "primary", username: r.username, isMine: r.userId === user?.userId,
@@ -295,6 +293,10 @@ export function ReservationsPage() {
     const stay = allReservations.find((r) => r.id === id);
     if (stay) showDetail(stay);
   };
+  // Na desktopu řádek nahoře v panelu, na mobilu v kartě kalendáře nad mřížkou; samostatná karta to není (#759).
+  const chainLine = chain.length > 0 && (
+    <div className="mb-3 shrink-0 border-b border-rule-soft pb-2"><TurnusChainLine nodes={chain} onSelect={openChainStayDetail} /></div>
+  );
 
   // ── Render ─────────────────────────────────────────────────────────────
   return (
@@ -304,6 +306,7 @@ export function ReservationsPage() {
         asideLabel="Rezervace"
         aside={
           <div ref={sidebarRef} className={styles.listContainer} data-testid="reservations-sidebar">
+            {isWideDesktop && chainLine}
             <div className={styles.listScroll}>
               {selectedReservation ? (
                 <ReservationDetail
@@ -319,7 +322,6 @@ export function ReservationsPage() {
                   futureReservations={futureReservations}
                   month={cal.month}
                   year={cal.year}
-                  onMonthChange={(m, y) => { cal.goToMonth(m, y); setSelectedDay(null); }}
                   onShowDetail={showDetail}
                   selectedDay={selectedDay}
                   onClearDayFilter={() => setSelectedDay(null)}
@@ -334,12 +336,6 @@ export function ReservationsPage() {
           </div>
         }
       >
-        {/* Hustá karta: jeden řádek uzlů, plné p-4 md:p-6 by kalendáři zbytečně ubralo výšku. */}
-        {chain.length > 0 && (
-          <Card flush className="mb-4 shrink-0 p-2 md:mb-6">
-            <TurnusChainLine nodes={chain} onSelect={openChainStayDetail} />
-          </Card>
-        )}
         <ErrorBoundary
           FallbackComponent={(props) => (
             <FeatureErrorFallback {...props} title="Kalendář rezervací se nepodařilo načíst" />
@@ -363,13 +359,7 @@ export function ReservationsPage() {
             onShowDetail={showDetail}
             onDaySelect={handleDaySelect}
             onDayClear={() => setSelectedDay(null)}
-            quickStatsNode={
-              <QuickStats
-                reservations={allReservations}
-                month={cal.month}
-                year={cal.year}
-              />
-            }
+            topRow={!isWideDesktop && chainLine}
           />
         </ErrorBoundary>
       </TwoColumnLayout>

@@ -41,7 +41,8 @@ interface CalendarGridProps {
   onShowMonthList: () => void;
   onDaySelect: (dateStr: string) => void;
   onDayClear?: () => void;
-  quickStatsNode?: React.ReactNode;
+  /** Řádek nahoře v kartě nad hlavičkou měsíce (řetězec turnusu na mobilu, #759). */
+  topRow?: React.ReactNode;
 }
 
 export function CalendarGrid({
@@ -62,7 +63,7 @@ export function CalendarGrid({
   onShowMonthList,
   onDaySelect,
   onDayClear,
-  quickStatsNode,
+  topRow,
 }: CalendarGridProps) {
   const [rangeHoverDate, setRangeHoverDate] = useState<string | null>(null);
   // Den, na kterém je stisknutá myš nebo pero (tah rozsahu, #210). Dotyk tah nezačíná.
@@ -181,7 +182,8 @@ export function CalendarGrid({
   };
 
   return (
-    <div className={styles.calendarCard}>
+    <div className={styles.calendarCard} data-testid="calendar-card">
+      {topRow}
       {/* Header */}
       <div className={styles.calendarHeaderBar}>
         <div className={styles.calendarNav}>
@@ -220,7 +222,7 @@ export function CalendarGrid({
                 </svg>
               </button>
             </div>
-          ) : quickStatsNode}
+          ) : null}
         </div>
       </div>
 
