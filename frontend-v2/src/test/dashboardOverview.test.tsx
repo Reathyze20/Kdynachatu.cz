@@ -758,15 +758,17 @@ describe('Přehled: „Visí na tobě“ jako akční karta (#172)', () => {
     }
   })
 
-  it('na mobilu zůstává nahoře v hlavním sloupci před „Důležité“ a „Na chatě teď“ (#356)', async () => {
+  // #768: pod 1024 px jdou bloky v pořadí rozložení (levý sloupec, pak pravý), výchozí je Na chatě teď → Důležité.
+  // Visí na tobě je situační karta mimo rozložení a zůstává nad nimi.
+  it('na mobilu zůstává nahoře v hlavním sloupci před „Na chatě teď“ a „Důležité“ (#356, #768)', async () => {
     renderOverview({ ...leavingToday(), upcomingReservations: [upcoming('r-jana', 'Jana', '2026-12-14', '2026-12-17')] }, oneAttentionRow)
 
     const card = await screen.findByRole('region', { name: 'Visí na tobě' })
     const page = screen.getByTestId('dashboard-page')
     expect(page).toContainElement(card)
     const order = within(page).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    expect(order.indexOf('Visí na tobě')).toBeLessThan(order.indexOf('Důležité'))
-    expect(order.indexOf('Důležité')).toBeLessThan(order.indexOf('Na chatě teď'))
+    expect(order.indexOf('Visí na tobě')).toBeLessThan(order.indexOf('Na chatě teď'))
+    expect(order.indexOf('Na chatě teď')).toBeLessThan(order.indexOf('Důležité'))
   })
 
   it('skryté upozornění zmizí a když nic nevisí, karta se nevykreslí', async () => {
@@ -1132,5 +1134,85 @@ describe('Přehled: výchozí minimum a bloky podle preferencí (#685)', () => {
     await waitFor(() => expect(screen.getByTestId('cabin-today')).toHaveTextContent('5 °C · Zataženo'))
     for (const [name, query] of Object.entries(OPTIONAL)) expect(query(), name).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Visí na tobě' })).not.toBeInTheDocument()
+  })
+})
+
+// #769 (spec #768): přesouvatelné bloky v pořadí z rozložení uživatele. Od 1024 px levý a pravý sloupec,
+// pod 1024 px jeden seznam: levý, pak pravý. Situační karty zůstávají nahoře mimo rozložení.
+describe('Přehled: bloky podle uloženého rozložení (#769)', () => {
+  const lastStay = { username: 'Jana', userColor: null, userAnimalIcon: null, from: '2026-12-01', to: '2026-12-03', daysEmpty: 7, isCheckoutCompleted: true, checkoutState: { gas: 'empty' as const, heatingOff: true } }
+  const calendarStay = (id: string, username: string, from: string, to: string) => ({ id, userId: `u-${username}`, username, from, to, purpose: 'Víkend', status: 'primary' })
+  const BLOCK = {
+    now: () => screen.getByTestId('dashboard-reservation-widget'),
+    important: () => screen.getByRole('region', { name: 'Důležité' }),
+    cabinScene: () => screen.getByTestId('dashboard-scene-widget'),
+    sinceLast: () => screen.getByTestId('dashboard-since-last-widget'),
+    laterAndFree: () => screen.getByTestId('dashboard-later-free-widget'),
+    stayForecast: () => screen.getByTestId('dashboard-stay-weather-widget'),
+    noticeboard: () => screen.getByTestId('dashboard-handover-widget'),
+  }
+  type Block = keyof typeof BLOCK
+  const CUSTOM = { left: ['noticeboard', 'now'], right: ['important', 'sinceLast', 'laterAndFree', 'stayForecast', 'cabinScene'] }
+
+  async function renderWithLayout(layout: { left: string[]; right: string[] } | null) {
+    weather.current = { temp: 5, description: 'Zataženo', stormAlert: { day: 'Zítra', description: 'Bouřka' } }
+    responses.set('/users/me', { dashboardPrefs: { ...ALL_BLOCKS, layout } })
+    responses.set('/reservations', { reservations: [calendarStay('r-eva', 'Eva', '2026-12-14', '2026-12-16'), calendarStay('r-ida', 'Ida', '2026-12-20', '2026-12-22')], availabilities: [] })
+    renderOverview(reservations({ lastStay, upcomingReservations: [upcoming('r-eva', 'Eva', '2026-12-14', '2026-12-16')], myNextReservation: { from: '2026-12-14', to: '2026-12-16', purpose: 'Víkend' } }))
+    await screen.findByRole('region', { name: 'Důležité' })
+  }
+  // Pořadí bloků v DOM
+  const order = async (blocks: Block[]) => {
+    await waitFor(() => blocks.forEach((block) => expect(BLOCK[block](), block).toBeInTheDocument()))
+    return [...blocks].sort((a, b) => (BLOCK[a]().compareDocumentPosition(BLOCK[b]()) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+  }
+  const ALL: Block[] = ['now', 'important', 'cabinScene', 'sinceLast', 'laterAndFree', 'stayForecast', 'noticeboard']
+  const onDesktop = () => vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(min-width: 1024px)', addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+
+  it('desktop: bloky jsou ve sloupcích a v pořadí z rozložení, situační karta zůstává nahoře', async () => {
+    onDesktop()
+    try {
+      await renderWithLayout(CUSTOM)
+      const main = screen.getByTestId('dashboard-page')
+      const aside = screen.getByRole('complementary', { name: 'Kontext chaty' })
+      expect(await order(ALL)).toEqual([...CUSTOM.left, ...CUSTOM.right])
+      for (const block of CUSTOM.left as Block[]) expect(main, block).toContainElement(BLOCK[block]())
+      for (const block of CUSTOM.right as Block[]) expect(aside, block).toContainElement(BLOCK[block]())
+      const tray = await screen.findByRole('region', { name: 'Visí na tobě' })
+      expect(tray.compareDocumentPosition(BLOCK.noticeboard()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('desktop bez uloženého rozložení: výchozí sloupce', async () => {
+    onDesktop()
+    try {
+      await renderWithLayout(null)
+      expect(await order(ALL)).toEqual(['now', 'important', 'cabinScene', 'sinceLast', 'laterAndFree', 'stayForecast', 'noticeboard'])
+      const main = screen.getByTestId('dashboard-page')
+      for (const block of ['now', 'important'] as Block[]) expect(main, block).toContainElement(BLOCK[block]())
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('pod 1024 px je jeden seznam: levý sloupec, pak pravý', async () => {
+    await renderWithLayout(CUSTOM)
+    expect(await order(ALL)).toEqual([...CUSTOM.left, ...CUSTOM.right])
+    const tray = await screen.findByRole('region', { name: 'Visí na tobě' })
+    expect(tray.compareDocumentPosition(BLOCK.noticeboard()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('blok chybějící v uloženém rozložení se ukáže na výchozím místě, neznámé id se ignoruje', async () => {
+    await renderWithLayout({ left: ['noticeboard', 'quickLinks'], right: ['now'] })
+    expect(await order(ALL)).toEqual(['noticeboard', 'important', 'cabinScene', 'sinceLast', 'laterAndFree', 'stayForecast', 'now'])
+  })
+
+  it('host má výchozí rozložení', async () => {
+    auth.isGuest = true
+    await renderWithLayout(CUSTOM)
+    await screen.findByRole('region', { name: 'Na chatě teď' })
+    expect(await order(['now', 'important'])).toEqual(['now', 'important'])
   })
 })

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DASHBOARD_BLOCK_IDS } from "../utils/dashboardPrefs";
 
 // Auth validators
 export const loginSchema = z.object({
@@ -350,6 +351,12 @@ export const createUserSchema = z.object({
 
 // Users — preference Přehledu (#681). Striktní: neznámý klíč nebo jiný typ = 400. null u klíče = výchozí.
 const dashboardToggle = z.boolean().nullable().optional();
+// Rozložení Přehledu (#769, spec #768): pořadí přesouvatelných bloků ve dvou sloupcích, každé id nejvýš jednou.
+const dashboardBlockColumn = z.array(z.enum(DASHBOARD_BLOCK_IDS)).max(DASHBOARD_BLOCK_IDS.length);
+const dashboardLayoutSchema = z
+  .object({ left: dashboardBlockColumn, right: dashboardBlockColumn })
+  .strict()
+  .refine(({ left, right }) => new Set([...left, ...right]).size === left.length + right.length, "Blok je v rozložení dvakrát");
 export const dashboardPrefsSchema = z
   .object({
     weather: dashboardToggle,
@@ -361,6 +368,7 @@ export const dashboardPrefsSchema = z
     noticeboard: dashboardToggle,
     sceneMode: z.enum(["animated", "static"]).nullable().optional(),
     simplifiedNoteDismissed: dashboardToggle,
+    layout: dashboardLayoutSchema.nullable().optional(),
   })
   .strict();
 

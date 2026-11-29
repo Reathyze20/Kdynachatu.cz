@@ -273,6 +273,14 @@ export interface ClaimedItem {
 // chybějící klíč nebo null = výchozí hodnota (Počasí zapnuté, ostatní bloky vypnuté, scéna animated).
 export type DashboardSceneMode = "animated" | "static";
 
+// Přesouvatelné bloky Přehledu a jejich pořadí ve dvou sloupcích (#769, spec #768). Pod 1024 px jeden sloupec: levý, pak pravý.
+export type DashboardBlockId = "now" | "important" | "cabinScene" | "sinceLast" | "laterAndFree" | "stayForecast" | "noticeboard";
+
+export interface DashboardLayout {
+  left: DashboardBlockId[];
+  right: DashboardBlockId[];
+}
+
 export interface DashboardPrefs {
   weather?: boolean | null; // Počasí
   cabinScene?: boolean | null; // Scéna chaty
@@ -283,6 +291,7 @@ export interface DashboardPrefs {
   noticeboard?: boolean | null; // Nástěnka
   sceneMode?: DashboardSceneMode | null; // režim Scény chaty
   simplifiedNoteDismissed?: boolean | null; // jednorázová poznámka „Přehled je jednodušší“ je zavřená
+  layout?: DashboardLayout | null; // ukládá se celé, null = výchozí rozložení
 }
 
 // GET /api/users/me – profil přihlášeného uživatele; dashboardPrefs je null, dokud si nic nenastavil.

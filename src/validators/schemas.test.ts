@@ -77,3 +77,40 @@ describe("updateProfileSchema.dashboardPrefs (#681)", () => {
     assert.equal(updateProfileSchema.safeParse({ dashboardPrefs: "weather" }).success, false);
   });
 });
+
+describe("updateProfileSchema.dashboardPrefs.layout (#769)", () => {
+  const layout = (left: unknown, right: unknown) => updateProfileSchema.safeParse({ dashboardPrefs: { layout: { left, right } } });
+
+  test("accepts a layout with known blocks in both columns, an empty column and null", () => {
+    assert.equal(layout(["now", "important"], ["cabinScene", "sinceLast", "laterAndFree", "stayForecast", "noticeboard"]).success, true);
+    assert.equal(layout([], ["now", "important", "cabinScene", "sinceLast", "laterAndFree", "stayForecast", "noticeboard"]).success, true);
+    assert.equal(updateProfileSchema.safeParse({ dashboardPrefs: { layout: null } }).success, true);
+  });
+
+  test("keeps the layout in the parsed body", () => {
+    const result = layout(["noticeboard", "now"], ["important"]);
+    assert.deepEqual(result.data?.dashboardPrefs, { layout: { left: ["noticeboard", "now"], right: ["important"] } });
+  });
+
+  test("rejects an unknown block id", () => {
+    assert.equal(layout(["now", "weather"], []).success, false);
+    assert.equal(layout(["now"], ["quickLinks"]).success, false);
+  });
+
+  test("rejects a duplicate, in one column and across columns", () => {
+    assert.equal(layout(["now", "now"], []).success, false);
+    assert.equal(layout(["now"], ["now"]).success, false);
+  });
+
+  test("rejects more than 7 items in a column", () => {
+    const eight = ["now", "important", "cabinScene", "sinceLast", "laterAndFree", "stayForecast", "noticeboard", "now"];
+    assert.equal(layout(eight, []).success, false);
+  });
+
+  test("rejects an unknown key, a missing column and a wrong type", () => {
+    assert.equal(updateProfileSchema.safeParse({ dashboardPrefs: { layout: { left: [], right: [], top: [] } } }).success, false);
+    assert.equal(updateProfileSchema.safeParse({ dashboardPrefs: { layout: { left: ["now"] } } }).success, false);
+    assert.equal(updateProfileSchema.safeParse({ dashboardPrefs: { layout: ["now"] } }).success, false);
+    assert.equal(layout("now", []).success, false);
+  });
+});

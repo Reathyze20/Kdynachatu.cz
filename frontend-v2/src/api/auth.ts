@@ -34,6 +34,14 @@ export interface LogoutEverywhereResponse {
 // (Počasí zapnuté, ostatní bloky vypnuté, scéna animated). Zrcadlí src/types.ts.
 export type DashboardSceneMode = 'animated' | 'static'
 
+// Přesouvatelné bloky Přehledu a jejich pořadí ve dvou sloupcích (#769, spec #768). Zrcadlí src/types.ts.
+export type DashboardBlockId = 'now' | 'important' | 'cabinScene' | 'sinceLast' | 'laterAndFree' | 'stayForecast' | 'noticeboard'
+
+export interface DashboardLayout {
+  left: DashboardBlockId[]
+  right: DashboardBlockId[]
+}
+
 export interface DashboardPrefs {
   weather?: boolean | null
   cabinScene?: boolean | null
@@ -44,6 +52,8 @@ export interface DashboardPrefs {
   noticeboard?: boolean | null
   sceneMode?: DashboardSceneMode | null
   simplifiedNoteDismissed?: boolean | null
+  /** Ukládá se celé, null = výchozí rozložení. */
+  layout?: DashboardLayout | null
 }
 
 // GET /users/me
