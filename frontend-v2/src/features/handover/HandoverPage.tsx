@@ -45,8 +45,10 @@ function MyStayCard({ stay, onLeaveEarly }: { stay: HandoverOverview["myStay"]; 
   );
 }
 
-const rejectedMessage = (detail: string | null) =>
-  `Předávka se neuložila, server ji po obnovení signálu odmítl${detail ? `: ${detail}` : "."} Zkontroluj údaje a předej chatu znovu.`;
+const rejectedMessage = (message: string | null) => {
+  const detail = message?.trim().replace(/[^.!?]$/, "$&.");
+  return `Předávka se neuložila, server ji po obnovení signálu odmítl${detail ? `: ${detail}` : "."} Zkontroluj údaje a předej chatu znovu.`;
+};
 
 /** Můj pobyt: formulář (i po odmítnutí z offline fronty), čekání ve frontě, shrnutí „Chata předána“, jinak „Od minule“ a karta pobytu. */
 function MyHandover({ overview: { myStay: stay, lastHandover } }: { overview: HandoverOverview }) {
@@ -56,25 +58,26 @@ function MyHandover({ overview: { myStay: stay, lastHandover } }: { overview: Ha
   const [queued, setQueued] = useState(false);
   const [saved, setSaved] = useState<CheckoutStatus | null>(null);
   const pending = useCheckoutPending(id);
-  const rejection = useCheckoutRejection(id);
   const status = useCheckoutStatus(id, !!stay?.isCheckoutCompleted);
   const current = status.data ?? saved;
   const inWindow = stay?.phase === "departure" || leavingEarly;
   const done = !!stay?.isCheckoutCompleted || !!saved;
-  const closeForm = () => { setEditing(false); clearRejection("patch", checkoutPath(id)); };
+  const rejection = useCheckoutRejection(id);
+  const rejected = done ? undefined : rejection; // dokončená předávka má přednost
+  const closeForm = () => { setEditing(false); setQueued(false); clearRejection("patch", checkoutPath(id)); };
 
-  if (stay && (pending || (queued && !rejection && !stay.isCheckoutCompleted))) {
+  if (stay && (pending || (queued && !rejected && !stay.isCheckoutCompleted))) {
     return <Card as="section" role="status" className="flex flex-col items-start gap-2"><h2 className={TITLE}>Čeká na připojení</h2>
       <p className="text-body text-(--text-main)">Předávka se odešle automaticky, jakmile bude signál.</p><PendingSyncBadge /></Card>;
   }
-  if (stay && (rejection || editing || (inWindow && !done))) {
-    const rejectedState = (rejection?.data as { checkoutState?: CheckoutState } | undefined)?.checkoutState;
+  if (stay && (rejected || editing || (inWindow && !done))) {
+    const rejectedState = (rejected?.data as { checkoutState?: CheckoutState } | undefined)?.checkoutState;
     return (
-      <HandoverForm key={rejection ? "rejected" : "form"} reservationId={id} stayRange={formatDateRange(stay.from, stay.to)}
-        initial={rejection ? rejectedState : editing ? current?.checkoutState : null}
-        initialError={rejection ? rejectedMessage(rejection.message) : null}
-        onSaved={(next) => { setSaved(next); setQueued(false); closeForm(); }} onQueued={() => { setQueued(true); closeForm(); }}
-        onCancel={editing || rejection ? closeForm : undefined} />
+      <HandoverForm key={rejected ? "rejected" : "form"} reservationId={id} stayRange={formatDateRange(stay.from, stay.to)}
+        initial={rejected ? rejectedState : editing ? current?.checkoutState : null}
+        initialError={rejected ? rejectedMessage(rejected.message) : null}
+        onSaved={(next) => { setSaved(next); closeForm(); }} onQueued={() => { closeForm(); setQueued(true); }}
+        onCancel={editing || rejected ? closeForm : undefined} />
     );
   }
   if (stay && done) {

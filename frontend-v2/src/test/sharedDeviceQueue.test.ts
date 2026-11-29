@@ -141,8 +141,24 @@ describe('Odmítnuté přehrání (#736)', () => {
     })
     signIn('u-petr', 'cabin-1')
     expect(getRejection('patch', '/reservations/r-1/checkout')).toBeUndefined()
+    signIn('u-jana', 'cabin-2')
+    expect(getRejection('patch', '/reservations/r-1/checkout')).toBeUndefined()
     signIn('u-jana', 'cabin-1')
     clearRejection('patch', '/reservations/r-1/checkout')
+    expect(getRejection('patch', '/reservations/r-1/checkout')).toBeUndefined()
+  })
+
+  it('pamatuje si jen předávku a odhlášení odmítnutí autora zahodí', async () => {
+    signIn('u-jana', 'cabin-1')
+    queue('post', '/shopping-lists', { name: 'Na víkend' })
+    queue('patch', '/reservations/r-1/checkout', { checkoutState: { note: 'Klíč u souseda' } })
+    api.request.mockRejectedValue(new AxiosError('Bad Request', 'ERR_BAD_REQUEST', undefined, null, { status: 400, data: {} } as AxiosResponse))
+
+    await flushQueue()
+
+    expect(getRejection('post', '/shopping-lists')).toBeUndefined()
+    expect(getRejection('patch', '/reservations/r-1/checkout')).toMatchObject({ message: null })
+    discardOwnQueue()
     expect(getRejection('patch', '/reservations/r-1/checkout')).toBeUndefined()
   })
 })

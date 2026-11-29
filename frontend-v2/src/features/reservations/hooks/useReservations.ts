@@ -14,7 +14,7 @@ import type {
   UserAvailability,
 } from "@/api/reservations";
 import { checkoutPath, completeCheckout } from "@/api/reservations";
-import { isQueuedOffline } from "@/lib/offlineQueue";
+import { clearRejection, isQueuedOffline } from "@/lib/offlineQueue";
 import { fetchHandoverOverview } from "@/api/handover";
 
 // ─── Query Keys ───────────────────────────────────────────────────────
@@ -163,6 +163,7 @@ export function useCheckoutReservation() {
     },
     onSuccess: (status, { id }) => {
       qc.setQueryData(checkoutStatusKey(id), status); // shrnutí ukáže uložený stav hned, ne starý do refetche
+      clearRejection("patch", checkoutPath(id)); // starší odmítnutí z offline fronty už neplatí (#736)
       showToast("Chata předána.", "success");
     },
   });
