@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useAuth } from "@/context/AuthContext";
 import { useQuery } from "@tanstack/react-query";
@@ -293,10 +293,25 @@ export function DashboardPage() {
     </>
   );
 
+  // Upravit Přehled (#686, v hlavičce od #765): přepínače bloků a Napsat vzkaz; host personalizaci nemá
+  const editOverview = isGuest ? null : <EditOverview onWriteNote={() => setNoteSheetOpen(true)} />;
+  const srTitle = <h1 className="sr-only">{cabinQuery.data?.name ?? "Přehled"}</h1>;
+  // PageHeader neumí titulek jen pro čtečky (desktop, DESIGN.md §7), proto vlastní řádek hlavičky
+  let pageHeader: ReactNode = <CabinToday variant="card" weather={blocks.weather} events={blocks.regionEvents} action={editOverview} />;
+  if (isDesktop) {
+    pageHeader = editOverview ? (
+      <header className="flex items-center justify-end">
+        {srTitle}
+        {editOverview}
+      </header>
+    ) : srTitle;
+  }
+
   const mainColumn = (
     <div className="dashboard nordic-dashboard" data-testid="dashboard-page">
-      {/* Dnešek chaty (#338): na desktopu v hlavičce levého menu, jinak kompaktní karta nahoře */}
-      {isDesktop ? <h1 className="sr-only">{cabinQuery.data?.name ?? "Přehled"}</h1> : <CabinToday variant="card" weather={blocks.weather} events={blocks.regionEvents} />}
+      {/* Dnešek chaty (#338): na desktopu v hlavičce levého menu, jinak kompaktní karta nahoře.
+          Hlavička stránky nese vpravo „Upravit Přehled“ (#765), na desktopu bez viditelného titulku. */}
+      {pageHeader}
       {showSimplifiedNote && <SimplifiedNote />}
 
       {/* Winter banner */}
@@ -369,9 +384,6 @@ export function DashboardPage() {
           </ErrorBoundary>
         </motion.div>
       ) : null)}
-
-      {/* Upravit Přehled (#686): přepínače bloků a Napsat vzkaz; host personalizaci nemá */}
-      {!isGuest && <EditOverview onWriteNote={() => setNoteSheetOpen(true)} />}
     </div>
   );
 

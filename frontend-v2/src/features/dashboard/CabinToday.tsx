@@ -4,7 +4,9 @@
  * Na desktopu (`sidebar`) leží v hlavičce levého menu pod názvem chaty, na mobilu (`card`) je to
  * kompaktní karta nahoře na Přehledu se jménem chaty jako h1. Nahradila pruh CabinHero. Na Přehledu je to
  * hlavička (jméno, datum) a bloky Počasí a Akce v kraji v ní ukazuje jen podle `overviewBlocks` (#685).
+ * Karta jako hlavička stránky nese vpravo akci stránky (`action`, „Upravit Přehled“, #765).
  */
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ExternalLink, TriangleAlert } from "lucide-react";
 import { Card } from "@/components/shared/Card";
@@ -20,9 +22,11 @@ interface Props {
   weather?: boolean;
   /** Blok Akce v kraji. */
   events?: boolean;
+  /** Akce stránky vpravo v kartě (jen `card`). */
+  action?: ReactNode;
 }
 
-export function CabinToday({ variant, weather: showWeather = true, events: showEvents = true }: Props) {
+export function CabinToday({ variant, weather: showWeather = true, events: showEvents = true, action }: Props) {
   const { isAdmin } = useAuth();
   const cabin = useCabinSettings();
   const { data: fetched } = useTodayWeather(cabin.data ?? undefined);
@@ -73,6 +77,7 @@ export function CabinToday({ variant, weather: showWeather = true, events: showE
     <Card className="cabin-today flex items-center gap-3 py-3 md:px-4 md:py-3" data-testid="cabin-today">
       <img src="/logo-icon.svg" alt="" className="nav-logo-icon" />
       {body}
+      {action && <div className="ml-auto shrink-0">{action}</div>}
     </Card>
   );
 }
