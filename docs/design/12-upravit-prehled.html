@@ -1,0 +1,290 @@
+<!doctype html>
+<!-- Mock k úpravě Přehledu (přetahování bloků, každý uživatel vlastní rozložení). Po schválení je to archiv – závazný je DESIGN.md a kód. Funguje offline. -->
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12 · Upravit Přehled – přetahování bloků</title>
+<style>
+/* Barvy z frontend-v2/src/styles/variables.css (papír, inkoust, jedle). */
+:root {
+  --page: #efe6d8; --card: #f8f2e8; --ink: #26211c; --ink-2: #5e5246; --ink-3: #8f8273; --rule: #e6ddcf;
+  --brand: #3e5c47; --brand-light: #e4e1d6; --inset: rgb(238 230 217); --low-bg: #f8e3d6; --low: #a4502a;
+  --shadow: 0 1px 2px rgb(38 33 28 / .06), 0 8px 24px -12px rgb(38 33 28 / .22);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font: 400 15px/1.5 system-ui, "Segoe UI", sans-serif; color: var(--ink); background: #e6ddcf; }
+.doc { max-width: 1320px; margin: 0 auto; padding: 24px; }
+.doc h1 { margin: 0 0 4px; font-size: 28px; letter-spacing: -.02em; }
+.doc .lead { color: var(--ink-2); max-width: 920px; margin: 0 0 14px; }
+.ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 16px; }
+.ctl b { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); margin-right: 4px; }
+.ctl button { border: 1px solid var(--rule); background: #fffdf8; color: var(--ink); font: 600 14px/1.2 inherit; padding: 8px 14px; border-radius: 999px; cursor: pointer; min-height: 40px; }
+.ctl button[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 1px; background: var(--brand-light); }
+.ctl .sp { width: 16px; }
+
+/* ── rám aplikace ── */
+.app { background: var(--page); border-radius: 18px; border: 1px solid var(--rule); overflow: hidden; display: flex; min-height: 640px; margin: 0 auto; }
+.app.desktop { width: 100%; }
+.app.mobile { width: 390px; flex-direction: column; min-height: 780px; }
+.side { width: 210px; flex-shrink: 0; margin: 14px; background: var(--card); border-radius: 18px; box-shadow: var(--shadow); padding: 16px 12px; font-size: 14px; }
+.side .cab { font-weight: 700; } .side .date { font-size: 12.5px; font-weight: 600; margin-top: 6px; }
+.side .wx { font-size: 12.5px; color: var(--ink-2); } .side .ev { color: var(--brand); font-weight: 600; font-size: 13.5px; margin: 6px 0 12px; }
+.side .nav div { padding: 9px 10px; border-radius: 10px; color: var(--ink-2); } .side .nav .on { background: var(--brand-light); color: var(--brand); font-weight: 600; }
+.side .off { opacity: .35; text-decoration: line-through; }
+.mtop { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; font-weight: 700; font-size: 14px; }
+.mnav { margin-top: auto; display: flex; border-top: 1px solid var(--rule); background: #fffdf8; font-size: 11px; color: var(--ink-2); }
+.mnav span { flex: 1; text-align: center; padding: 10px 0 12px; } .mnav .on { color: var(--brand); font-weight: 700; }
+.main { flex: 1; min-width: 0; padding: 14px 20px 20px 6px; display: flex; flex-direction: column; gap: 12px; }
+.app.mobile .main { padding: 0 12px 16px; }
+
+/* ── hlavička Přehledu / lišta úprav ── */
+.head { display: flex; justify-content: flex-end; align-items: center; gap: 8px; min-height: 48px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; border-radius: 12px; border: 1px solid transparent; background: none; color: var(--brand); font: 600 15px/1 inherit; cursor: pointer; }
+.btn.ghost:hover { background: var(--brand-light); }
+.btn.sec { border-color: var(--rule); background: #fffdf8; color: var(--ink); }
+.btn.pri { background: var(--brand); color: #fff; }
+.btn.icon { width: 48px; padding: 0; justify-content: center; }
+.editbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #fffdf8; border: 1.5px solid var(--brand); border-radius: 16px; padding: 8px 8px 8px 16px; box-shadow: var(--shadow); }
+.editbar .t { flex: 1; min-width: 200px; font-size: 14px; } .editbar .t b { display: block; font-size: 15px; }
+.editbar .t span { color: var(--ink-2); }
+.menuToggles { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px; color: var(--ink-2); width: 100%; border-top: 1px solid var(--rule); padding: 8px 0 2px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--rule); background: var(--card); font: 600 13.5px/1 inherit; color: var(--ink); cursor: pointer; }
+.chip[aria-pressed="false"] { color: var(--ink-3); background: none; border-style: dashed; }
+
+/* ── sloupce a bloky ── */
+.cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.app.mobile .cols { grid-template-columns: minmax(0, 1fr); }
+.col { display: flex; flex-direction: column; gap: 12px; min-height: 60px; border-radius: 20px; }
+.editing .col { padding: 6px; margin: -6px; outline: 2px dashed transparent; }
+.editing .col.over { outline-color: var(--brand); background: rgb(62 92 71 / .06); }
+.col .empty { display: none; }
+.editing .col:not(:has(.blk)) .empty { display: grid; place-items: center; min-height: 120px; border: 2px dashed var(--rule); border-radius: 18px; color: var(--ink-3); font-size: 14px; }
+.blk { background: var(--card); border-radius: 20px; box-shadow: var(--shadow); padding: 18px 20px; position: relative; }
+.blk h3 { margin: 0 0 8px; font-size: 15.5px; }
+.blk .m { color: var(--ink-2); font-size: 13.5px; }
+.editing .blk { padding-top: 0; outline: 1.5px solid var(--rule); }
+.editing .blk .body { pointer-events: none; opacity: .9; }
+.editing .blk.dragging { opacity: .4; }
+.editing .blk.drop-before::before { content: ""; position: absolute; left: 12px; right: 12px; top: -8px; height: 4px; border-radius: 2px; background: var(--brand); }
+.ehead { display: none; }
+.editing .ehead { display: flex; align-items: center; gap: 4px; margin: 0 -12px 10px -12px; padding: 6px 4px; border-bottom: 1px solid var(--rule); }
+.handle { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; cursor: grab; color: var(--ink-2); font-size: 20px; border: 0; background: none; }
+.handle:hover, .handle:focus-visible { background: var(--brand-light); }
+.ehead .nm { flex: 1; min-width: 0; font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.editing .blk .body h3 { display: none; }
+.sceneMode { display: none; }
+.editing .sceneMode { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; color: var(--ink-2); }
+.ehead .lock { width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink-3); font-size: 15px; }
+.hideBtn { min-height: 44px; padding: 0 10px; border-radius: 10px; border: 0; background: none; color: var(--ink-2); font: 600 13px/1 inherit; cursor: pointer; }
+.hideBtn:hover, .hideBtn:focus-visible { background: var(--brand-light); }
+.ib { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; border: 0; background: none; color: var(--ink-2); cursor: pointer; font-size: 17px; }
+.ib:hover, .ib:focus-visible { background: var(--brand-light); } .ib:disabled { opacity: .3; cursor: default; background: none; }
+.seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; border: 1px solid var(--rule); background: #fffdf8; margin-right: 4px; }
+.seg button { border: 0; background: none; font: 600 12.5px/1 inherit; padding: 8px 10px; border-radius: 999px; min-height: 36px; color: var(--ink-2); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--brand); color: #fff; }
+
+/* obsah bloků (zjednodušený) */
+.row { display: flex; align-items: center; gap: 10px; }
+.av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; flex-shrink: 0; }
+.tag { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; background: var(--low-bg); color: var(--low); }
+.scene { height: 110px; border-radius: 14px; background: linear-gradient(180deg, #3d4a5c 0%, #6b7280 55%, #8a7a62 56%, #6e5f48 100%); position: relative; overflow: hidden; }
+.scene::after { content: "🏠"; position: absolute; left: 50%; top: 32px; font-size: 44px; transform: translateX(-50%); }
+.days { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .days div { background: var(--inset); border-radius: 10px; text-align: center; padding: 8px 2px; font-size: 12.5px; }
+.list > div { padding: 8px 0; border-top: 1px solid var(--rule); font-size: 13.5px; } .list > div:first-child { border-top: 0; }
+
+/* skryté bloky */
+.tray { display: none; }
+.editing .tray { display: block; border: 2px dashed var(--rule); border-radius: 18px; padding: 12px 14px; }
+.tray h4 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); }
+.tray .items { display: flex; flex-wrap: wrap; gap: 8px; }
+.tray .none { color: var(--ink-3); font-size: 13.5px; }
+
+/* poznámky pod mockem */
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin-top: 22px; }
+.notes section { background: #fffdf8; border: 1px solid var(--rule); border-radius: 14px; padding: 14px 18px; }
+.notes h2 { margin: 0 0 6px; font-size: 17px; } .notes ul { margin: 0; padding-left: 18px; font-size: 14px; } .notes li { margin: 4px 0; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; border-radius: 12px; padding: 10px 10px 10px 16px; display: none; align-items: center; gap: 12px; font-size: 14px; z-index: 20; }
+.toast button { background: none; border: 0; color: #cfe3d4; font: 700 14px inherit; min-height: 40px; padding: 0 10px; cursor: pointer; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>12 · Upravit Přehled – přetahování bloků</h1>
+  <p class="lead">Každý si Přehled poskládá sám. Po klepnutí na <b>Upravit</b> se Přehled přepne do režimu úprav přímo na stránce: bloky jdou přetáhnout za ⠿ (i mezi sloupci), posunout šipkami ↑ ↓ a skrýt tlačítkem Skrýt (🔒 = blok je vždy vidět). Skryté bloky čekají dole. Mock je klikací: přepni na „Upravit“ a zkus bloky přetáhnout myší (na mobilu šipkami).</p>
+  <div class="ctl" role="group" aria-label="Náhled">
+    <b>Zařízení</b><button data-dev="desktop" aria-pressed="true">Desktop</button><button data-dev="mobile" aria-pressed="false">Mobil 390</button>
+    <span class="sp"></span>
+    <b>Režim</b><button data-mode="view" aria-pressed="false">Normální</button><button data-mode="edit" aria-pressed="true">Upravit</button>
+  </div>
+
+  <div id="app" class="app desktop editing">
+    <aside class="side" id="side">
+      <div class="cab">⛰ Chata Třebenice</div>
+      <div class="date">Neděle 29. listopadu</div>
+      <div class="wx" id="sideWx">−4 °C · Zataženo</div>
+      <div class="ev" id="sideEv">Akce v kraji ↗</div>
+      <div class="nav"><div class="on">Přehled</div><div>Kalendář</div><div>Předávka chaty</div><div>Zásoby</div><div>Chat</div><div>Galerie</div><div>Deník</div></div>
+    </aside>
+    <div class="mtop" id="mtop" hidden><span>⛰ Kdy na chatu</span><span>☰</span></div>
+    <main class="main">
+      <div class="head" id="head"></div>
+      <div class="cols">
+        <div class="col" data-col="left"><div class="empty">Přetáhni sem blok</div></div>
+        <div class="col" data-col="right"><div class="empty">Přetáhni sem blok</div></div>
+      </div>
+      <div class="tray" id="tray"><h4>Skryté bloky – klepnutím vrátíš</h4><div class="items"></div></div>
+    </main>
+    <nav class="mnav" id="mnav" hidden><span class="on">Přehled</span><span>Kalendář</span><span>Předávka</span><span>Zásoby</span><span>Víc</span></nav>
+  </div>
+  <div class="sr" aria-live="polite" id="live"></div>
+
+  <div class="notes">
+    <section><h2>Co se ukládá</h2><ul>
+      <li>Ke každému uživateli zvlášť, v existujícím <code>dashboardPrefs</code> (JSON, bez migrace): <code>layout: { left: [...], right: [...] }</code> + dnešní přepínače viditelnosti.</li>
+      <li>Ukládá se hned po každé změně (optimisticky, jako dnešní přepínače). <b>Hotovo</b> jen ukončí režim úprav.</li>
+      <li>Blok, který v uloženém rozložení chybí (nový blok v budoucnu), se přidá na své výchozí místo.</li>
+      <li><b>Obnovit výchozí</b> vrátí rozložení i viditelnost; toast „Vrátit“ jako pojistka, žádný dialog.</li>
+    </ul></section>
+    <section><h2>Pravidla bloků</h2><ul>
+      <li><b>Na chatě teď</b> a <b>Důležité</b> jdou přesunout, ne skrýt (spec #677). Prázdné Důležité se mimo úpravy nevykreslí jako dnes.</li>
+      <li>Scéna chaty má přepínač <b>Animovaná / Statická</b> přímo v hlavičce bloku.</li>
+      <li>Počasí a Akce v kraji jsou na desktopu v levém menu – v liště úprav jsou jako dva přepínače, nepřetahují se.</li>
+      <li>Okno „Upravit Přehled“ i poznámka „Přehled je jednodušší…“ zmizí. Sekce Přehled v Můj profil zůstane (přepínače + Obnovit výchozí).</li>
+      <li>Host tlačítko Upravit nevidí.</li>
+    </ul></section>
+    <section><h2>Mobil a tablet</h2><ul>
+      <li>Pod 1024 px je jeden sloupec: nejdřív levý sloupec, pak pravý, ve stejném pořadí. Posun na mobilu mění i desktop.</li>
+      <li>Přetahování za ⠿ funguje i dotykem (podržet a táhnout); ↑ ↓ jsou vždy vidět pro ty, kdo táhnout nechtějí.</li>
+      <li>Všechny ovládací prvky mají cíl ≥ 44 px.</li>
+    </ul></section>
+    <section><h2>Přístupnost a technika</h2><ul>
+      <li>Knihovna <code>@dnd-kit</code>: přetahování myší, dotykem i klávesnicí (mezerník zvedne, šipky posunou, mezerník položí, Esc zruší).</li>
+      <li>Každý přesun oznámí čtečce: „Počasí na pobyt přesunuto, pravý sloupec, pozice 2 ze 4“.</li>
+      <li>V režimu úprav jsou bloky jen náhled (odkazy a tlačítka uvnitř nereagují), aby se omylem nic nespustilo.</li>
+    </ul></section>
+  </div>
+</div>
+<div class="toast" id="toast"><span>Rozložení obnoveno</span><button id="undo">Vrátit</button></div>
+
+<script>
+const BLOCKS = {
+  now: { name: "Na chatě teď", fixed: true, html: `<h3>Na chatě teď</h3><div class="row"><span class="av" style="background:#8a6a4a">P</span><div><b>demo-petr</b><div class="m">do st 2. 12.</div></div><span style="margin:0 8px">→</span><span class="av" style="background:#a4502a">M</span><div><b>demo-mamka</b><div class="m">od pá 4. 12. · 2 noci</div></div></div>` },
+  important: { name: "Důležité", fixed: true, html: `<h3>Důležité</h3><div class="list"><div><span class="tag">Závada</span> Kape kohoutek v koupelně. <span class="m">· demo-jana 17. 11.</span></div><div><b class="m">VZKAZ</b> test <span class="m">· demo-spravce</span></div></div>` },
+  cabinScene: { name: "Scéna chaty", scene: true, html: `<div class="scene" aria-label="Scéna chaty"></div>` },
+  laterAndFree: { name: "Potom a volno", html: `<h3>Potom a volno</h3><div class="list"><div>Volno · 14 nocí <span class="m">16.–30. 12.</span></div><div><b>demo-petr</b> <span class="m">31. 12. – 3. 1. · 3 noci</span></div><div><b>Ty</b> <span class="m">3.–6. 1. · předběžné</span></div></div>` },
+  stayForecast: { name: "Počasí na pobyt", html: `<h3>Počasí na pobyt</h3><div class="days"><div>Ne 29.<br><b>0° / −10°</b></div><div>Po 30.<br><b>−3° / −5°</b></div><div>Út 1.<br><b>−3° / −8°</b></div><div>St 2.<br><b>−1° / −8°</b></div></div>` },
+  noticeboard: { name: "Vzkaz", html: `<h3>Vzkaz</h3><div class="m"><i>test</i></div>` },
+  sinceLast: { name: "Od minule", html: `<h3>Od minule · demo-jana</h3><div class="m">Plyn: polovina · Topení vypnuté · Voda uzavřená</div>` },
+};
+const DEFAULT = { left: ["now", "important"], right: ["cabinScene", "laterAndFree", "stayForecast", "noticeboard"], hidden: ["sinceLast"], menu: { weather: true, regionEvents: true }, sceneMode: "animated" };
+let state = structuredClone(DEFAULT), undoState = null;
+let device = "desktop", editing = true, dragId = null;
+const app = document.getElementById("app"), live = document.getElementById("live");
+const say = (t) => { live.textContent = t; };
+
+function order() { return [...state.left, ...state.right]; }
+function where(id) { const c = state.left.includes(id) ? "left" : "right"; return { col: c, i: state[c].indexOf(id) }; }
+function colName(c) { return c === "left" ? "levý sloupec" : "pravý sloupec"; }
+
+function move(id, dir) {
+  if (device === "mobile") { // jeden seznam: levý + pravý
+    const list = order(), i = list.indexOf(id), j = i + dir;
+    if (j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    const nLeft = state.left.length; state.left = list.slice(0, nLeft); state.right = list.slice(nLeft);
+    say(`${BLOCKS[id].name} přesunuto, pozice ${j + 1} z ${list.length}`);
+  } else {
+    const { col, i } = where(id), arr = state[col], j = i + dir;
+    if (j < 0 || j >= arr.length) return;
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+    say(`${BLOCKS[id].name} přesunuto, ${colName(col)}, pozice ${j + 1} z ${arr.length}`);
+  }
+  render(id, dir < 0 ? "up" : "down");
+}
+function hide(id) { const { col, i } = where(id); state[col].splice(i, 1); state.hidden.push(id); say(`${BLOCKS[id].name} skryto`); render(); }
+function show(id) { state.hidden = state.hidden.filter((x) => x !== id); state.right.push(id); say(`${BLOCKS[id].name} zobrazeno na konci pravého sloupce`); render(); }
+
+function block(id) {
+  const b = BLOCKS[id], el = document.createElement("section");
+  el.className = "blk"; el.dataset.id = id;
+  const list = device === "mobile" ? order() : state[where(id).col];
+  const idx = list.indexOf(id);
+  const scene = b.scene ? `<span class="seg" role="group" aria-label="Scéna"><button data-scene="animated" aria-pressed="${state.sceneMode === "animated"}">Animovaná</button><button data-scene="static" aria-pressed="${state.sceneMode === "static"}">Statická</button></span>` : "";
+  el.innerHTML = `<div class="ehead">
+      <button class="handle" draggable="true" aria-label="Přesunout ${b.name}" title="Přetáhni">⠿</button>
+      <span class="nm">${b.name}</span>
+      <button class="ib" data-mv="-1" aria-label="Posunout ${b.name} nahoru" ${idx === 0 ? "disabled" : ""}>↑</button>
+      <button class="ib" data-mv="1" aria-label="Posunout ${b.name} dolů" ${idx === list.length - 1 ? "disabled" : ""}>↓</button>
+      ${b.fixed ? `<span class="lock" role="img" aria-label="Vždy vidět, nejde skrýt" title="Vždy vidět, nejde skrýt">🔒</span>` : `<button class="hideBtn" data-hide aria-label="Skrýt ${b.name}">Skrýt</button>`}
+    </div>${scene ? `<div class="sceneMode">Scéna: ${scene}</div>` : ""}<div class="body">${b.html}</div>`;
+  return el;
+}
+
+function render(focusId, focusDir) {
+  app.className = `app ${device}${editing ? " editing" : ""}`;
+  document.getElementById("side").hidden = device === "mobile";
+  document.getElementById("mtop").hidden = device !== "mobile";
+  document.getElementById("mnav").hidden = device !== "mobile";
+  document.getElementById("sideWx").className = "wx" + (state.menu.weather ? "" : " off");
+  document.getElementById("sideEv").className = "ev" + (state.menu.regionEvents ? "" : " off");
+  const head = document.getElementById("head");
+  head.innerHTML = editing
+    ? `<div class="editbar"><div class="t"><b>Upravuješ Přehled</b><span>Přetáhni blok za ⠿ nebo ho posuň šipkami ↑ ↓. Ukládá se hned.</span></div>
+        <button class="btn sec" id="reset">Obnovit výchozí</button><button class="btn pri" id="done">Hotovo</button>
+        ${device === "desktop" ? `<div class="menuToggles">V levém menu: <button class="chip" data-menu="weather" aria-pressed="${state.menu.weather}">${state.menu.weather ? "✓" : "+"} Počasí</button><button class="chip" data-menu="regionEvents" aria-pressed="${state.menu.regionEvents}">${state.menu.regionEvents ? "✓" : "+"} Akce v kraji</button></div>` : ""}</div>`
+    : (device === "mobile" ? `<button class="btn ghost icon" id="edit" aria-label="Upravit Přehled">⚙</button>` : `<button class="btn ghost" id="edit">⚙ Upravit</button>`);
+  const [L, R] = document.querySelectorAll(".col");
+  [L, R].forEach((c) => c.querySelectorAll(".blk").forEach((b) => b.remove()));
+  state.left.forEach((id) => L.appendChild(block(id)));
+  state.right.forEach((id) => R.appendChild(block(id)));
+  const items = document.querySelector("#tray .items");
+  items.innerHTML = state.hidden.length ? state.hidden.map((id) => `<button class="chip" aria-pressed="false" data-show="${id}">+ ${BLOCKS[id].name}</button>`).join("") : `<span class="none">Nic skrytého – všechno je na Přehledu.</span>`;
+  if (focusId) { const btn = app.querySelector(`.blk[data-id="${focusId}"] [data-mv="${focusDir === "up" ? -1 : 1}"]`); (btn && !btn.disabled ? btn : app.querySelector(`.blk[data-id="${focusId}"] .handle`))?.focus(); }
+}
+
+app.addEventListener("click", (e) => {
+  const t = e.target.closest("button"); if (!t) return;
+  const id = t.closest(".blk")?.dataset.id;
+  if (t.dataset.mv) move(id, +t.dataset.mv);
+  else if ("hide" in t.dataset) hide(id);
+  else if (t.dataset.show) show(t.dataset.show);
+  else if (t.dataset.scene) { state.sceneMode = t.dataset.scene; render(); }
+  else if (t.dataset.menu) { state.menu[t.dataset.menu] = !state.menu[t.dataset.menu]; render(); }
+  else if (t.id === "edit") { editing = true; syncCtl(); render(); }
+  else if (t.id === "done") { editing = false; syncCtl(); render(); }
+  else if (t.id === "reset") { undoState = structuredClone(state); state = structuredClone(DEFAULT); render(); toast(); }
+});
+
+/* přetahování myší (v aplikaci @dnd-kit: i dotyk a klávesnice) */
+app.addEventListener("dragstart", (e) => { const b = e.target.closest(".blk"); if (!b) return; dragId = b.dataset.id; e.dataTransfer.setData("text/plain", dragId); e.dataTransfer.setDragImage(b, 30, 20); requestAnimationFrame(() => b.classList.add("dragging")); });
+app.addEventListener("dragend", () => { dragId = null; clearMarks(); app.querySelectorAll(".dragging").forEach((b) => b.classList.remove("dragging")); });
+function clearMarks() { app.querySelectorAll(".over, .drop-before").forEach((x) => x.classList.remove("over", "drop-before")); }
+function target(e) {
+  const col = e.target.closest(".col"); if (!col) return null;
+  const blks = [...col.querySelectorAll(".blk")].filter((b) => b.dataset.id !== dragId);
+  const before = blks.find((b) => { const r = b.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+  return { col, before };
+}
+app.addEventListener("dragover", (e) => { if (!dragId) return; const t = target(e); if (!t) return; e.preventDefault(); clearMarks(); t.col.classList.add("over"); t.before?.classList.add("drop-before"); });
+app.addEventListener("drop", (e) => {
+  if (!dragId) return; const t = target(e); if (!t) return; e.preventDefault();
+  const from = where(dragId); state[from.col].splice(from.i, 1);
+  const c = t.col.dataset.col, arr = state[c], at = t.before ? arr.indexOf(t.before.dataset.id) : arr.length;
+  arr.splice(at, 0, dragId);
+  say(`${BLOCKS[dragId].name} přesunuto, ${colName(c)}, pozice ${at + 1} z ${arr.length}`);
+  const id = dragId; dragId = null; render(); app.querySelector(`.blk[data-id="${id}"] .handle`)?.focus();
+});
+
+function toast() { const t = document.getElementById("toast"); t.style.display = "flex"; clearTimeout(toast.h); toast.h = setTimeout(() => (t.style.display = "none"), 5000); }
+document.getElementById("undo").onclick = () => { if (undoState) { state = undoState; undoState = null; render(); } document.getElementById("toast").style.display = "none"; };
+
+function syncCtl() { document.querySelectorAll("[data-dev]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.dev === device)); document.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", (b.dataset.mode === "edit") === editing)); }
+document.querySelectorAll("[data-dev]").forEach((b) => b.onclick = () => { device = b.dataset.dev; syncCtl(); render(); });
+document.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => { editing = b.dataset.mode === "edit"; syncCtl(); render(); });
+render();
+</script>
+</body>
+</html>

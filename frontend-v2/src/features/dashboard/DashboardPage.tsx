@@ -1,4 +1,4 @@
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, useEffect, Fragment, type ReactNode } from "react";
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useAuth } from "@/context/AuthContext";
 import { useQuery } from "@tanstack/react-query";
@@ -8,7 +8,8 @@ import type { CabinSettings, DashboardActivationData, DashboardReservationsData,
 import { DashboardActivationSchema, DashboardReservationsSchema, DashboardShoppingSchema, DashboardNotesSchema } from "@/api/schemas";
 import { ActiveReservation, SinceLastCard } from "./ActiveReservation";
 import { CabinScene } from "./CabinScene";
-import { hasAsideContent, overviewBlocks, useDashboardPrefs } from "./overviewBlocks";
+import { effectiveLayout, overviewBlocks, useDashboardPrefs } from "./overviewBlocks";
+import type { DashboardBlockId } from "@/api/auth";
 import { useSceneMode } from "./sceneMode";
 import { AdminActivationChecklist } from "./AdminActivationChecklist";
 import { PinnedNote } from "./PinnedNote";
@@ -227,7 +228,7 @@ export function DashboardPage() {
   });
   // Jednorázová poznámka o jednodušším Přehledu (#686), dokud ji uživatel nezavře; host personalizaci nemá
   const showSimplifiedNote = !isGuest && prefs !== undefined && !prefs?.simplifiedNoteDismissed;
-  // „Visí na tobě“ a „Důležité“ jsou vždy v hlavním sloupci (#685)
+  // Na desktopu je dnešek chaty v levém menu a hlavička jen pro čtečky (#338)
   const isDesktop = useMediaQuery(WIDE_DESKTOP_QUERY);
   const tray = useTrayNudges(reservationsQuery.data, shoppingQuery.data);
   const nudges = <NudgeTray nudges={tray.nudges} onDismiss={tray.dismiss} />;
@@ -259,39 +260,68 @@ export function DashboardPage() {
     </>
   );
 
-  // Volitelné bloky (#685): na mobilu v hlavním sloupci kolem Kdo jede, na desktopu v bočním sloupci
+  // Přesouvatelné bloky (#769, spec #768) v pořadí z rozložení uživatele; host má výchozí
   const sceneBlock = blocks.cabinScene && reservationsData && (
     <motion.div variants={cardVariants} className="empty:hidden" data-testid="dashboard-scene-widget">
       <CabinScene data={reservationsData} winterized={isWinterized} weather={todayWeather} mode={sceneMode} />
     </motion.div>
   );
-  const optionalBlocks = (
-    <>
-      {blocks.sinceLast && lastStay && (
-        <motion.div variants={cardVariants} className="empty:hidden" data-testid="dashboard-since-last-widget">
-          <SinceLastCard lastStay={lastStay} shownElsewhere={shownElsewhere} />
-        </motion.div>
-      )}
-
-      {blocks.laterAndFree && (
-        <motion.div variants={cardVariants} className="empty:hidden" data-testid="dashboard-later-free-widget">
-          <LaterAndFreeCard />
-        </motion.div>
-      )}
-
-      {stayPick && blocks.stayForecast && (
-        <motion.div variants={cardVariants} className="empty:hidden" data-testid="dashboard-stay-weather-widget">
-          <StayWeatherCard
-            from={stayPick.stay.from}
-            to={stayPick.stay.to}
-            title={overviewStayTitle(stayPick)}
-            frame="rounded-2xl border border-rule-soft bg-sheet shadow-lift"
-            collapsibleChart
+  const layout = effectiveLayout(isGuest ? null : prefs);
+  const blockNodes: Record<DashboardBlockId, ReactNode> = {
+    now: (
+      <motion.div variants={cardVariants} data-testid="dashboard-reservation-widget">
+        {reservationsQuery.isLoading ? (
+          <StatusCardSkeleton />
+        ) : reservationsQuery.isError ? (
+          manyFailed ? null : <ErrorBoundary FallbackComponent={(props) => <FeatureErrorFallback {...props} title="Rezervace se nepodařilo načíst" />}>
+            <FeatureErrorFallback title="Rezervace se nepodařilo načíst" error={reservationsQuery.error as Error} resetErrorBoundary={() => reservationsQuery.refetch()} />
+          </ErrorBoundary>
+        ) : reservationsQuery.data ? (
+          <ActiveReservation data={reservationsQuery.data} cabinDepartureChecklist={departureChecklist} shownElsewhere={shownElsewhere} />
+        ) : null}
+      </motion.div>
+    ),
+    important: attention,
+    cabinScene: sceneBlock,
+    sinceLast: blocks.sinceLast && lastStay && (
+      <motion.div variants={cardVariants} className="empty:hidden" data-testid="dashboard-since-last-widget">
+        <SinceLastCard lastStay={lastStay} shownElsewhere={shownElsewhere} />
+      </motion.div>
+    ),
+    laterAndFree: blocks.laterAndFree && (
+      <motion.div variants={cardVariants} className="empty:hidden" data-testid="dashboard-later-free-widget">
+        <LaterAndFreeCard />
+      </motion.div>
+    ),
+    stayForecast: stayPick && blocks.stayForecast && (
+      <motion.div variants={cardVariants} className="empty:hidden" data-testid="dashboard-stay-weather-widget">
+        <StayWeatherCard
+          from={stayPick.stay.from}
+          to={stayPick.stay.to}
+          title={overviewStayTitle(stayPick)}
+          frame="rounded-2xl border border-rule-soft bg-sheet shadow-lift"
+          collapsibleChart
+        />
+      </motion.div>
+    ),
+    noticeboard: blocks.noticeboard && (
+      <div data-testid="dashboard-handover-widget">
+        {notesQuery.isLoading ? (
+          <PinnedNoteSkeleton />
+        ) : notesQuery.isError ? (
+          manyFailed ? null : <FeatureErrorFallback title="Nástěnku se nepodařilo načíst" error={notesQuery.error as Error} resetErrorBoundary={() => notesQuery.refetch()} />
+        ) : notesQuery.data ? (
+          <PinnedNote
+            note={pinnedNote}
+            author={pinnedNoteAuthor}
+            updatedAt={pinnedNoteUpdatedAt}
+            onNoteUpdate={updateNote}
           />
-        </motion.div>
-      )}
-    </>
-  );
+        ) : null}
+      </div>
+    ),
+  };
+  const renderColumn = (ids: DashboardBlockId[]) => ids.map((id) => <Fragment key={id}>{blockNodes[id]}</Fragment>);
 
   // Upravit Přehled (#686, v hlavičce od #765): přepínače bloků a Napsat vzkaz; host personalizaci nemá
   const editOverview = isGuest ? null : <EditOverview onWriteNote={() => setNoteSheetOpen(true)} />;
@@ -341,37 +371,8 @@ export function DashboardPage() {
 
       {arrival && <ArrivalCard arrival={arrival} supplies={shoppingQuery.data?.attention} />}
 
-      {/* Visí na tobě, pod ním na mobilu Důležité; na desktopu jde Důležité pod Kdo jede (#685) */}
+      {/* Visí na tobě a aktivační checklist jsou situační karty nad sloupci, mimo rozložení (#768) */}
       {nudges}
-      {!isDesktop && attention}
-
-      {/* Hlavní sloupec: prioritní stack karet (#172), karty se nenatahují do výšky sousedů */}
-      <motion.div
-        className="dashboard-stack"
-        variants={stackVariants}
-        initial="hidden"
-        animate="visible"
-        data-testid="dashboard-stack"
-      >
-        {!isDesktop && sceneBlock}
-
-        {/* Kdo jede */}
-        <motion.div variants={cardVariants} data-testid="dashboard-reservation-widget">
-          {reservationsQuery.isLoading ? (
-            <StatusCardSkeleton />
-          ) : reservationsQuery.isError ? (
-            manyFailed ? null : <ErrorBoundary FallbackComponent={(props) => <FeatureErrorFallback {...props} title="Rezervace se nepodařilo načíst" />}>
-              <FeatureErrorFallback title="Rezervace se nepodařilo načíst" error={reservationsQuery.error as Error} resetErrorBoundary={() => reservationsQuery.refetch()} />
-            </ErrorBoundary>
-          ) : reservationsQuery.data ? (
-            <ActiveReservation data={reservationsQuery.data} cabinDepartureChecklist={departureChecklist} shownElsewhere={shownElsewhere} />
-          ) : null}
-        </motion.div>
-
-        {!isDesktop && optionalBlocks}
-      </motion.div>
-
-      {isDesktop && attention}
 
       {isAdmin && (activationQuery.isLoading ? (
         <motion.div variants={cardVariants} data-testid="dashboard-activation-widget">
@@ -384,28 +385,24 @@ export function DashboardPage() {
           </ErrorBoundary>
         </motion.div>
       ) : null)}
+
+      {/* Levý sloupec rozložení (#769), karty se nenatahují do výšky sousedů (#172) */}
+      <motion.div
+        className="dashboard-stack"
+        variants={stackVariants}
+        initial="hidden"
+        animate="visible"
+        data-testid="dashboard-stack"
+      >
+        {renderColumn(layout.left)}
+      </motion.div>
     </div>
   );
 
-  // Rám #1b: hlavní sloupec = co nesmím minout (Visí na tobě → Kdo jede → Důležité), boční = zapnuté volitelné bloky (#685)
-  const aside = hasAsideContent(blocks, isDesktop) && (
+  // Pravý sloupec rozložení (#769); pod 1024 px ho TwoColumnLayout složí pod levý. Bez viditelného bloku se nevykreslí.
+  const aside = layout.right.some((id) => !!blockNodes[id]) && (
     <div className="dashboard-aside" data-testid="dashboard-aside">
-      {isDesktop && sceneBlock}
-      {isDesktop && optionalBlocks}
-      {blocks.noticeboard && <div data-testid="dashboard-handover-widget">
-        {notesQuery.isLoading ? (
-          <PinnedNoteSkeleton />
-        ) : notesQuery.isError ? (
-          manyFailed ? null : <FeatureErrorFallback title="Nástěnku se nepodařilo načíst" error={notesQuery.error as Error} resetErrorBoundary={() => notesQuery.refetch()} />
-        ) : notesQuery.data ? (
-          <PinnedNote
-            note={pinnedNote}
-            author={pinnedNoteAuthor}
-            updatedAt={pinnedNoteUpdatedAt}
-            onNoteUpdate={updateNote}
-          />
-        ) : null}
-      </div>}
+      {renderColumn(layout.right)}
     </div>
   );
 

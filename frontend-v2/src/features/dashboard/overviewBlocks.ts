@@ -3,9 +3,10 @@
  * Vždy: hlavička, Kdo jede, Důležité a Visí na tobě (prázdné se nevykreslí samy). Banner zazimování,
  * souhrnná chyba, aktivační checklist správce a instalační karta jdou podle situace, bez přepínače.
  * Volitelné bloky podle efektivních preferencí uživatele (`GET /users/me`) a dat; host personalizaci nemá.
+ * Pořadí přesouvatelných bloků ve dvou sloupcích dává `effectiveLayout` (#769).
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { authApi, PROFILE_KEY, type DashboardPrefs, type UserProfile } from "@/api/auth";
+import { authApi, PROFILE_KEY, type DashboardBlockId, type DashboardLayout, type DashboardPrefs, type UserProfile } from "@/api/auth";
 import { handleMutationError } from "@/lib/mutationError";
 import { isQueuedOffline } from "@/lib/offlineQueue";
 
@@ -35,6 +36,34 @@ export function effectiveToggles(stored: DashboardPrefs | null | undefined): Ove
   return result;
 }
 
+/** Výchozí rozložení přesouvatelných bloků = dnešní desktop (#769, zrcadlí `DEFAULT_DASHBOARD_LAYOUT` v src/utils/dashboardPrefs.ts). */
+const DEFAULT_LAYOUT: Readonly<Record<keyof DashboardLayout, readonly DashboardBlockId[]>> = {
+  left: ["now", "important"],
+  right: ["cabinScene", "sinceLast", "laterAndFree", "stayForecast", "noticeboard"],
+};
+const BLOCK_IDS: readonly unknown[] = [...DEFAULT_LAYOUT.left, ...DEFAULT_LAYOUT.right];
+
+/**
+ * Uložené rozložení po normalizaci (zrcadlí `effectiveDashboardLayout`): neznámá id a duplicity zahodí,
+ * chybějící blok vrátí do výchozího sloupce na výchozí pozici. Chybějící nebo neplatné = výchozí.
+ */
+export function effectiveLayout(stored: DashboardPrefs | null | undefined): DashboardLayout {
+  const layout = stored?.layout;
+  if (!layout || !Array.isArray(layout.left) || !Array.isArray(layout.right)) {
+    return { left: [...DEFAULT_LAYOUT.left], right: [...DEFAULT_LAYOUT.right] };
+  }
+  const seen = new Set<unknown>();
+  // Známé id projde jen poprvé (seen.add si ho zapamatuje)
+  const keep = (ids: unknown[]) => ids.filter((id): id is DashboardBlockId => BLOCK_IDS.includes(id) && !seen.has(id) && !!seen.add(id));
+  const result: DashboardLayout = { left: keep(layout.left), right: keep(layout.right) };
+  for (const side of ["left", "right"] as const) {
+    DEFAULT_LAYOUT[side].forEach((id, index) => {
+      if (!seen.has(id)) result[side].splice(index, 0, id);
+    });
+  }
+  return result;
+}
+
 interface OverviewInput {
   isGuest: boolean;
   prefs: DashboardPrefs | null | undefined;
@@ -48,14 +77,6 @@ interface OverviewInput {
 export function overviewBlocks({ isGuest, prefs, hasStayForecast, hasSinceLast }: OverviewInput): OverviewBlocks {
   const toggles = effectiveToggles(isGuest ? null : prefs);
   return { ...toggles, stayForecast: toggles.stayForecast && hasStayForecast, sinceLast: toggles.sinceLast && hasSinceLast };
-}
-
-/**
- * Má boční sloupec co ukázat? Na desktopu nese zapnuté volitelné bloky kromě Počasí a Akcí v kraji
- * (ty jsou v levém menu), na mobilu jen Nástěnku. Prázdné „Potom a volno“ se tu nerozpozná.
- */
-export function hasAsideContent(blocks: OverviewBlocks, isDesktop: boolean): boolean {
-  return blocks.noticeboard || (isDesktop && (blocks.cabinScene || blocks.sinceLast || blocks.laterAndFree || blocks.stayForecast));
 }
 
 /** Uložené preference Přehledu přihlášeného uživatele; sdílí dotaz s profilem. Host je nenačítá. */

@@ -77,3 +77,28 @@ describe("updateProfileSchema.dashboardPrefs (#681)", () => {
     assert.equal(updateProfileSchema.safeParse({ dashboardPrefs: "weather" }).success, false);
   });
 });
+
+describe("updateProfileSchema.dashboardPrefs.layout (#769)", () => {
+  const parse = (layout: unknown) => updateProfileSchema.safeParse({ dashboardPrefs: { layout } });
+  const ALL = ["now", "important", "cabinScene", "sinceLast", "laterAndFree", "stayForecast", "noticeboard"];
+
+  test("accepts known blocks in both columns, an empty column and null, and keeps the layout", () => {
+    assert.deepEqual(parse({ left: ["noticeboard", "now"], right: ["important"] }).data?.dashboardPrefs, { layout: { left: ["noticeboard", "now"], right: ["important"] } });
+    assert.equal(parse({ left: [], right: ALL }).success, true);
+    assert.equal(parse(null).success, true);
+  });
+
+  const invalid: [string, unknown][] = [
+    ["an unknown block id", { left: ["now", "weather"], right: [] }],
+    ["a duplicate in one column", { left: ["now", "now"], right: [] }],
+    ["a duplicate across columns", { left: ["now"], right: ["now"] }],
+    ["more than 7 items in a column", { left: [...ALL, "now"], right: [] }],
+    ["an unknown key", { left: [], right: [], top: [] }],
+    ["a missing column", { left: ["now"] }],
+    ["an array instead of an object", ["now"]],
+    ["a string instead of a column", { left: "now", right: [] }],
+  ];
+  for (const [name, layout] of invalid) {
+    test(`rejects ${name}`, () => assert.equal(parse(layout).success, false));
+  }
+});
