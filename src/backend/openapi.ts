@@ -61,6 +61,12 @@ const multipartRequestBody = (schema: JsonSchema, description?: string): OpenApi
 
 const bearerSecurity = [{ BearerAuth: [] as string[] }];
 
+// Sloupec rozložení Přehledu (#769): přesouvatelné bloky, každý nejvýš jednou
+const dashboardBlockColumn: JsonSchema = {
+  type: "array", maxItems: 7, uniqueItems: true,
+  items: { type: "string", enum: ["now", "important", "cabinScene", "sinceLast", "laterAndFree", "stayForecast", "noticeboard"] },
+};
+
 const schemas: Record<string, JsonSchema> = {
   ErrorResponse: {
     type: "object",
@@ -159,22 +165,11 @@ const schemas: Record<string, JsonSchema> = {
       sceneMode: { type: "string", enum: ["animated", "static"], nullable: true, description: "Rezim Sceny chaty" },
       simplifiedNoteDismissed: { type: "boolean", nullable: true, description: "Jednorazova poznamka o zjednoduseni Prehledu je zavrena" },
       layout: {
-        type: "object",
-        nullable: true,
-        additionalProperties: false,
-        required: ["left", "right"],
-        description: "Poradi presouvatelnych bloku ve dvou sloupcich (#769). Uklada se cele (nic se neslucuje), null = vychozi rozlozeni (left: now, important; right: cabinScene, sinceLast, laterAndFree, stayForecast, noticeboard). Kazde id nejvys jednou v obou sloupcich, jinak 400. Pri cteni server ani klient chybejici blok nedoplnuji do ulozenych dat; klient ho vykresli na vychozim miste.",
-        properties: {
-          left: { type: "array", maxItems: 7, uniqueItems: true, items: ref("DashboardBlockId") },
-          right: { type: "array", maxItems: 7, uniqueItems: true, items: ref("DashboardBlockId") },
-        },
+        type: "object", nullable: true, additionalProperties: false, required: ["left", "right"],
+        description: "Poradi presouvatelnych bloku ve dvou sloupcich (#769). Uklada se cele, null = vychozi (left: now, important; right: cabinScene, sinceLast, laterAndFree, stayForecast, noticeboard). Id nejvys jednou v obou sloupcich, jinak 400. Chybejici blok klient vykresli na vychozim miste.",
+        properties: { left: dashboardBlockColumn, right: dashboardBlockColumn },
       },
     },
-  },
-  DashboardBlockId: {
-    type: "string",
-    enum: ["now", "important", "cabinScene", "sinceLast", "laterAndFree", "stayForecast", "noticeboard"],
-    description: "Presouvatelny blok Prehledu (#769)",
   },
   UserProfile: {
     type: "object",

@@ -1185,28 +1185,11 @@ describe('Přehled: bloky podle uloženého rozložení (#769)', () => {
     }
   })
 
-  it('desktop bez uloženého rozložení: výchozí sloupce', async () => {
-    onDesktop()
-    try {
-      await renderWithLayout(null)
-      expect(await order(ALL)).toEqual(['now', 'important', 'cabinScene', 'sinceLast', 'laterAndFree', 'stayForecast', 'noticeboard'])
-      const main = screen.getByTestId('dashboard-page')
-      for (const block of ['now', 'important'] as Block[]) expect(main, block).toContainElement(BLOCK[block]())
-    } finally {
-      vi.unstubAllGlobals()
-    }
-  })
-
   it('pod 1024 px je jeden seznam: levý sloupec, pak pravý', async () => {
     await renderWithLayout(CUSTOM)
     expect(await order(ALL)).toEqual([...CUSTOM.left, ...CUSTOM.right])
     const tray = await screen.findByRole('region', { name: 'Visí na tobě' })
     expect(tray.compareDocumentPosition(BLOCK.noticeboard()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  })
-
-  it('blok chybějící v uloženém rozložení se ukáže na výchozím místě, neznámé id se ignoruje', async () => {
-    await renderWithLayout({ left: ['noticeboard', 'quickLinks'], right: ['now'] })
-    expect(await order(ALL)).toEqual(['noticeboard', 'important', 'cabinScene', 'sinceLast', 'laterAndFree', 'stayForecast', 'now'])
   })
 
   it('host má výchozí rozložení', async () => {

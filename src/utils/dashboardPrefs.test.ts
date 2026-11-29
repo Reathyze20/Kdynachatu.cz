@@ -80,62 +80,43 @@ describe("mergeDashboardPrefs (#681)", () => {
 });
 
 describe("effectiveDashboardLayout (#769)", () => {
-  const DEFAULT = {
-    left: ["now", "important"],
-    right: ["cabinScene", "sinceLast", "laterAndFree", "stayForecast", "noticeboard"],
-  };
+  const DEFAULT = { left: ["now", "important"], right: ["cabinScene", "sinceLast", "laterAndFree", "stayForecast", "noticeboard"] };
+  const effective = (layout: unknown) => effectiveDashboardLayout({ layout } as never);
 
-  test("without a stored layout, the default one: today's desktop columns", () => {
-    assert.deepEqual(effectiveDashboardLayout(null), DEFAULT);
-    assert.deepEqual(effectiveDashboardLayout(undefined), DEFAULT);
-    assert.deepEqual(effectiveDashboardLayout({ weather: false }), DEFAULT);
-    assert.deepEqual(effectiveDashboardLayout({ layout: null }), DEFAULT);
+  test("without a valid stored layout, the default one: today's desktop columns", () => {
     assert.deepEqual(DEFAULT_DASHBOARD_LAYOUT, DEFAULT);
+    for (const stored of [null, undefined, { weather: false }, { layout: null }, "layout"]) assert.deepEqual(effectiveDashboardLayout(stored as never), DEFAULT);
+    for (const layout of ["now", ["now"], { left: "now", right: null }]) assert.deepEqual(effective(layout), DEFAULT);
   });
 
   test("a complete stored layout is returned as stored", () => {
-    const stored = { left: ["noticeboard", "now", "cabinScene", "important"], right: ["stayForecast", "sinceLast", "laterAndFree"] } as const;
-    assert.deepEqual(effectiveDashboardLayout({ layout: { left: [...stored.left], right: [...stored.right] } }), stored);
+    const stored = { left: ["noticeboard", "now", "cabinScene", "important"], right: ["stayForecast", "sinceLast", "laterAndFree"] };
+    assert.deepEqual(effective(structuredClone(stored)), stored);
   });
 
-  test("a missing block is added back to its default column at its default position, or at the end of a shorter column", () => {
-    assert.deepEqual(effectiveDashboardLayout({ layout: { left: ["noticeboard"], right: ["now"] } }), {
+  test("a missing block goes back to its default column at its default position, or to the end of a shorter column", () => {
+    assert.deepEqual(effective({ left: ["noticeboard"], right: ["now"] }), {
       left: ["noticeboard", "important"],
       right: ["cabinScene", "sinceLast", "laterAndFree", "stayForecast", "now"],
     });
-    assert.deepEqual(effectiveDashboardLayout({ layout: { left: ["now", "important"], right: ["cabinScene", "noticeboard"] } }), {
-      left: ["now", "important"],
-      right: ["cabinScene", "sinceLast", "laterAndFree", "stayForecast", "noticeboard"],
-    });
+    assert.deepEqual(effective({ left: ["now", "important"], right: ["cabinScene", "noticeboard"] }), DEFAULT);
   });
 
   test("unknown ids and duplicates are dropped, the first occurrence wins", () => {
-    const stored = { left: ["now", "quickLinks", "now"], right: ["important", "now", 7] } as never;
-    assert.deepEqual(effectiveDashboardLayout({ layout: stored }), {
+    assert.deepEqual(effective({ left: ["now", "quickLinks", "now"], right: ["important", "now", 7] }), {
       left: ["now"],
       right: ["cabinScene", "sinceLast", "laterAndFree", "stayForecast", "noticeboard", "important"],
     });
   });
-
-  test("a malformed stored layout falls back to the default", () => {
-    assert.deepEqual(effectiveDashboardLayout({ layout: "now" } as never), DEFAULT);
-    assert.deepEqual(effectiveDashboardLayout({ layout: ["now"] } as never), DEFAULT);
-    assert.deepEqual(effectiveDashboardLayout({ layout: { left: "now", right: null } } as never), DEFAULT);
-    assert.deepEqual(effectiveDashboardLayout("layout" as never), DEFAULT);
-  });
 });
 
 describe("mergeDashboardPrefs with a layout (#769)", () => {
-  test("a new layout replaces the stored one as a whole, nothing is merged", () => {
-    const stored = { weather: false, layout: { left: ["now", "important"], right: ["noticeboard"] } } as const;
-    const change = { layout: { left: ["noticeboard"], right: ["now"] } } as const;
-    assert.deepEqual(mergeDashboardPrefs(structuredClone(stored) as never, structuredClone(change) as never), {
+  test("a new layout replaces the stored one as a whole, null removes it so the default applies", () => {
+    const stored = { weather: false, layout: { left: ["now", "important"], right: ["noticeboard"] } } as never;
+    assert.deepEqual(mergeDashboardPrefs(stored, { layout: { left: ["noticeboard"], right: ["now"] } }), {
       weather: false,
       layout: { left: ["noticeboard"], right: ["now"] },
     });
-  });
-
-  test("layout: null removes it, so the default layout applies again", () => {
-    assert.deepEqual(mergeDashboardPrefs({ weather: false, layout: { left: ["now"], right: [] } }, { layout: null }), { weather: false });
+    assert.deepEqual(mergeDashboardPrefs(stored, { layout: null }), { weather: false });
   });
 });

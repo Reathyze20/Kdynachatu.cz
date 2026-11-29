@@ -254,7 +254,21 @@ export function DashboardPage() {
     faultText: important.all.find((r) => r.kind === "fault")?.text ?? null,
     departure: inTray("departure-"),
   };
+  const attention = (
+    <>
+      {shoppingQuery.isError && !manyFailed && (
+        <FeatureErrorFallback title="Zásoby se nepodařilo načíst" error={shoppingQuery.error as Error} resetErrorBoundary={() => shoppingQuery.refetch()} />
+      )}
+      {(isGuest || !shoppingQuery.isPending) && <AttentionCard attention={important} onOpenNote={() => setNoteSheetOpen(true)} />}
+    </>
+  );
+
   // Přesouvatelné bloky (#769, spec #768) v pořadí z rozložení uživatele; host má výchozí
+  const sceneBlock = blocks.cabinScene && reservationsData && (
+    <motion.div variants={cardVariants} className="empty:hidden" data-testid="dashboard-scene-widget">
+      <CabinScene data={reservationsData} winterized={isWinterized} weather={todayWeather} mode={sceneMode} />
+    </motion.div>
+  );
   const layout = effectiveLayout(isGuest ? null : prefs);
   const blockNodes: Record<DashboardBlockId, ReactNode> = {
     now: (
@@ -270,19 +284,8 @@ export function DashboardPage() {
         ) : null}
       </motion.div>
     ),
-    important: (
-      <>
-        {shoppingQuery.isError && !manyFailed && (
-          <FeatureErrorFallback title="Zásoby se nepodařilo načíst" error={shoppingQuery.error as Error} resetErrorBoundary={() => shoppingQuery.refetch()} />
-        )}
-        {(isGuest || !shoppingQuery.isPending) && <AttentionCard attention={important} onOpenNote={() => setNoteSheetOpen(true)} />}
-      </>
-    ),
-    cabinScene: blocks.cabinScene && reservationsData && (
-      <motion.div variants={cardVariants} className="empty:hidden" data-testid="dashboard-scene-widget">
-        <CabinScene data={reservationsData} winterized={isWinterized} weather={todayWeather} mode={sceneMode} />
-      </motion.div>
-    ),
+    important: attention,
+    cabinScene: sceneBlock,
     sinceLast: blocks.sinceLast && lastStay && (
       <motion.div variants={cardVariants} className="empty:hidden" data-testid="dashboard-since-last-widget">
         <SinceLastCard lastStay={lastStay} shownElsewhere={shownElsewhere} />
