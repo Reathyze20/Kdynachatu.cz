@@ -10,7 +10,7 @@ Hodnoty tokenů žijí v kódu (`frontend-v2/src/styles/variables.css`, `shadcn-
 - **Klid.** Málo prvků, jasná hierarchie, mezi kartami vzduch. Appka neupozorňuje sama na sebe.
 - **Jeden akcent.** Zelená Jedle (`--brand-primary`) patří hlavní akci, aktivní položce navigace a odkazům. Všechno ostatní je inkoust, tlumená hnědá a papír.
 - **Tichý tón.** Varování a stavy nese tónovaná ikona, krátký štítek nebo jemné pozadí z tokenů. Hlasitý banner ani barevný proužek vlevo (#355) se nepoužívá.
-- **Mobil první.** Navrhuje se pro 360–430 px (`docs/PRODUCT.md`). Obrazovka musí fungovat od 320 px. Desktop má boční panel `DesktopSidebar` a obsah zarovnaný k němu s mezerou 20 px, do šířky 1720 px; volné místo na širším monitoru zůstává vpravo (#763).
+- **Mobil první.** Navrhuje se pro 360–430 px (`docs/PRODUCT.md`). Obrazovka musí fungovat od 320 px. Desktop má boční panel `DesktopSidebar` a obsah zarovnaný k němu s mezerou 20 px; rám obsahu má strop 1720 px (1680 px obsahu bez odsazení); volné místo na širším monitoru zůstává vpravo (#763).
 - **Jen světlý režim a jedno téma.** Tmavý režim, tenant témata a `next-themes` #458 odstranil. Nový kód je nepřidává: žádný selektor `.dark`, varianty `dark:`, `[data-theme]` ani `prefers-color-scheme` (guard `themeVariant`).
 - **Přístupnost od začátku.** Kontrast textu ≥ 4,5 : 1, prvků UI ≥ 3 : 1. Viditelný focus, ovládání z klávesnice, respekt k `prefers-reduced-motion`. Barva člena nikdy nestojí sama, vždy s iniciálou nebo avatarem a jménem.
 - **Nová barva nebo písmo je rozhodnutí uživatele.** Agent udělá picker v `docs/design/` (vzor `10-zelena-atomy.html`) a nechá vybrat.
