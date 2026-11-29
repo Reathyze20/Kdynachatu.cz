@@ -29,9 +29,9 @@ vi.mock('@/api/client', () => ({ default: api }))
 vi.mock('@/lib/toast', () => ({ showToast: vi.fn() }))
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: { userId: 'u-me', role: 'member' } }) }))
 
-function renderPage(initialEntry = '/reservations') {
+function renderPage(initialEntry = '/reservations', reservations: Reservation[] = [stay]) {
   api.get.mockImplementation((url: string) => {
-    if (url === '/reservations') return Promise.resolve({ data: { reservations: [stay], availabilities: [] } })
+    if (url === '/reservations') return Promise.resolve({ data: { reservations, availabilities: [] } })
     if (url.endsWith('/watch')) return Promise.resolve({ data: { watching: false } })
     if (url === '/cabin') return Promise.resolve({ data: { checkoutTasks: [] } })
     return Promise.resolve({ data: null })
@@ -269,5 +269,71 @@ describe('reservations page: picking a stay range', () => {
     await user.click(day(`${ym}-20`))
     await user.click(screen.getByRole('button', { name: 'Zrušit výběr' }))
     expect(screen.queryByTestId('calendar-selection-chip')).toBeNull()
+  })
+})
+
+// #211: řetězec turnusu „teď → další → pak“ nad kalendářem, jen pevné pobyty, vlastní pobyt = „Ty“.
+describe('reservations page: turnus chain above the calendar', () => {
+  const res = (id: string, username: string, from: string, to: string, extra: Partial<Reservation> = {}): Reservation =>
+    ({ id, userId: `u-${id}`, username, from: `${ym}-${from}`, to: `${ym}-${to}`, purpose: `Pobyt ${username}`, status: 'primary', ...extra })
+  const petr = res('petr', 'Petr', '10', '12')
+  const mine = res('mine', 'Já', '14', '16', { userId: 'u-me' })
+  const jana = res('jana', 'Jana', '20', '22')
+  const eva = res('eva', 'Eva', '25', '27')
+
+  const chain = () => screen.queryByRole('list', { name: 'Kdo je na chatě teď a kdo přijede' })
+  // Uzly s pobytem jsou tlačítka; jejich přístupné jméno říká pozici v řetězci, kdo a kdy přijede.
+  const expectNodes = (names: string[]) => {
+    const buttons = within(chain() as HTMLElement).getAllByRole('button')
+    expect(buttons).toHaveLength(names.length)
+    buttons.forEach((button, i) => expect(button).toHaveAccessibleName(names[i]))
+  }
+
+  it('a firm stay over today and two more show three nodes in order with arrival dates; my stay is "Ty"', async () => {
+    vi.setSystemTime(new Date(2030, 5, 11))
+    renderPage('/reservations', [eva, jana, mine, petr])
+    await findPanel()
+
+    expectNodes(['Teď: Petr', 'Další: Ty, příjezd 14. 6.', 'Pak: Jana, příjezd 20. 6.'])
+    expect(within(chain() as HTMLElement).getAllByRole('listitem')).toHaveLength(3)
+  })
+
+  it('without a stay over today the first node is "Volno"; tentative and backup stays are left out', async () => {
+    renderPage('/reservations', [res('soft', 'Soňa', '01', '03', { status: 'soft' }), res('backup', 'Bára', '05', '07', { status: 'backup' }), jana])
+    await findPanel()
+
+    const line = chain() as HTMLElement
+    expect(within(line).getByText('Volno')).toBeInTheDocument()
+    expectNodes(['Další: Jana, příjezd 20. 6.'])
+    expect(within(line).queryByText(/Soňa|Bára/)).toBeNull()
+  })
+
+  it('is not rendered when nobody is at the cabin and nothing is planned', async () => {
+    renderPage('/reservations', [res('soft', 'Soňa', '05', '07', { status: 'soft' })])
+    await findPanel()
+
+    expect(chain()).toBeNull()
+  })
+
+  it('tapping a node opens the detail of that stay in the side panel', async () => {
+    const user = renderPage('/reservations', [petr, jana])
+    const panel = await findPanel()
+
+    await user.click(within(chain() as HTMLElement).getByRole('button', { name: /Jana/ }))
+
+    const detail = await within(panel).findByTestId('reservation-detail-card')
+    expect(within(detail).getByText('Jana')).toBeInTheDocument()
+  })
+
+  // 1:30 v Praze 10. 6. je v UTC ještě 9. 6. – „dnes“ je lokální kalendářní den.
+  it.each([
+    ['a stay ending today is still "teď"', res('end', 'Petr', '07', '10'), 'Teď: Petr'],
+    ['a stay starting today is "teď", not "další"', res('start', 'Jana', '10', '12'), 'Teď: Jana'],
+  ])('day boundary: %s', async (_, today, expected) => {
+    vi.setSystemTime(new Date('2030-06-09T23:30:00Z'))
+    renderPage('/reservations', [eva, today])
+    await findPanel()
+
+    expectNodes([expected, 'Další: Eva, příjezd 25. 6.'])
   })
 })
