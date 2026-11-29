@@ -6,6 +6,7 @@ import {
   useDeleteAvailability,
 } from "../hooks/useReservations";
 import { Modal } from "@/components/shared/Modal";
+import { DateField } from "@/components/shared/DateField";
 import { getNetworkAwareActionMessage } from "@/lib/networkError";
 import { formatDate } from "@/lib/format";
 
@@ -127,14 +128,13 @@ export function AvailabilityModal({ open, onClose, fromDate, toDate, myAvailabil
         <form id="avail-form" onSubmit={handleSubmit} data-testid="availability-form">
           <div className="form-group">
             <label htmlFor="avail-date-from">Od</label>
-            <input
+            <DateField
               id="avail-date-from"
-              type="date"
-              className="form-control"
+              label="Od"
               value={from}
-              onChange={(e) => {
+              onChange={(value) => {
                 if (submitError) setSubmitError(null);
-                setFrom(e.target.value);
+                setFrom(value);
               }}
               required
               data-testid="availability-from-input"
@@ -142,14 +142,14 @@ export function AvailabilityModal({ open, onClose, fromDate, toDate, myAvailabil
           </div>
           <div className="form-group">
             <label htmlFor="avail-date-to">Do</label>
-            <input
+            <DateField
               id="avail-date-to"
-              type="date"
-              className="form-control"
+              label="Do"
               value={to}
-              onChange={(e) => {
+              min={from || undefined}
+              onChange={(value) => {
                 if (submitError) setSubmitError(null);
-                setTo(e.target.value);
+                setTo(value);
               }}
               required
               data-testid="availability-to-input"

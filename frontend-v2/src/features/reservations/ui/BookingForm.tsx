@@ -5,6 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { AnimalAvatar } from "@/components/shared/AnimalAvatar";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Modal } from "@/components/shared/Modal";
+import { DateField } from "@/components/shared/DateField";
 import { getNetworkAwareActionMessage } from "@/lib/networkError";
 import { extractSupportErrorDetails } from "@/lib/errorDetails";
 import { isoRangesOverlap } from "@/lib/dateUtils";
@@ -62,7 +63,6 @@ export function BookingForm({ open, onClose, fromDate, toDate, existing, allRese
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
 
-  const fromRef = useRef<HTMLInputElement>(null);
   const purposeRef = useRef<HTMLInputElement>(null);
 
   const create = useCreateReservation();
@@ -272,15 +272,13 @@ export function BookingForm({ open, onClose, fromDate, toDate, existing, allRese
           <div className="grid grid-cols-2 gap-4">
             <div className="form-group">
               <label htmlFor="modal-date-from">Příjezd</label>
-              <input
-                ref={fromRef}
+              <DateField
                 id="modal-date-from"
-                type="date"
-                className={`form-control ${fieldErrors.from ? "is-invalid" : ""}`}
+                label="Příjezd"
                 value={from}
-                onChange={(e) => {
+                onChange={(value) => {
                   clearError("from");
-                  setFrom(e.target.value);
+                  setFrom(value);
                 }}
                 required
                 {...errorProps("from")}
@@ -290,14 +288,14 @@ export function BookingForm({ open, onClose, fromDate, toDate, existing, allRese
 
             <div className="form-group">
               <label htmlFor="modal-date-to">Odjezd</label>
-              <input
+              <DateField
                 id="modal-date-to"
-                type="date"
-                className={`form-control ${fieldErrors.to ? "is-invalid" : ""}`}
+                label="Odjezd"
                 value={to}
-                onChange={(e) => {
+                min={from || undefined}
+                onChange={(value) => {
                   clearError("to");
-                  setTo(e.target.value);
+                  setTo(value);
                 }}
                 required
                 {...errorProps("to")}
