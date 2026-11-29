@@ -122,6 +122,7 @@ export function getQueueLength(): number {
 /** Zahodí změny přihlášeného uživatele v aktivní chatě; cizí položky nechá (odhlášení, #537). */
 export function discardOwnQueue(): void {
   const owner = currentOwner()
+  for (const [key, rejection] of rejections) if (isOwnedBy(rejection, owner)) rejections.delete(key)
   writeQueue(readQueue().filter((entry) => !isOwnedBy(entry, owner)))
 }
 
@@ -131,15 +132,16 @@ export function isMutationQueued(method: string, url: string): boolean {
   return readOwnQueue().some((q) => q.method === m && q.url === url)
 }
 
-/** Přehrání, které server odmítl (#736): hláška serveru a odeslaná data, aby šlo změnu vyplnit znovu. */
+/** Přehrání předávky, které server odmítl (#736): hláška serveru a odeslaná data, aby šlo předávku vyplnit znovu. */
 export interface QueueRejection extends QueueOwner {
   message: string | null
   data?: unknown
 }
 
-/** Jen v paměti: po reloadu stránky zbude obecný toast o odmítnutých změnách. */
+/** Jen v paměti a jen pro předávku: po reloadu stránky zbude obecný toast o odmítnutých změnách. */
 const rejections = new Map<string, QueueRejection>()
 const rejectionKey = (method: string, url: string) => `${method.toLowerCase()} ${url}`
+const CHECKOUT_URL = /^\/reservations\/[^/]+\/checkout$/
 
 /** Odmítl server přehrání requestu s touto metodou a URL? Vidí jen autor v téže chatě. */
 export function getRejection(method: string, url: string): QueueRejection | undefined {
@@ -237,6 +239,7 @@ export async function flushQueue(): Promise<number> {
           headers: { [REPLAY_HEADER]: '1' },
         })
         sent += 1
+        rejections.delete(rejectionKey(entry.method, entry.url))
         writeQueue(readQueue().filter((q) => q.id !== entry.id))
       } catch (err) {
         const status = (err as { response?: { status?: number } }).response?.status
@@ -246,9 +249,11 @@ export async function flushQueue(): Promise<number> {
         }
         // Server request odmítl (např. konflikt, validace) — zahodit, jinak blokuje frontu
         dropped += 1
-        rejections.set(rejectionKey(entry.method, entry.url), {
-          message: serverMessage(err), data: entry.data, userId: entry.userId, cabinId: entry.cabinId,
-        })
+        if (entry.method === 'patch' && CHECKOUT_URL.test(entry.url)) {
+          rejections.set(rejectionKey(entry.method, entry.url), {
+            message: serverMessage(err), data: entry.data, userId: entry.userId, cabinId: entry.cabinId,
+          })
+        }
         writeQueue(readQueue().filter((q) => q.id !== entry.id))
       }
     }

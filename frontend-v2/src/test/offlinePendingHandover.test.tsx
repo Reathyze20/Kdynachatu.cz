@@ -8,7 +8,7 @@ import type { Reservation } from '@/api/reservations'
 import { HandoverPage } from '@/features/handover/HandoverPage'
 import { CheckoutSection } from '@/features/reservations/ui/CheckoutSection'
 import { RESERVATIONS_KEY } from '@/features/reservations/hooks/useReservations'
-import { enqueueMutation, flushQueue } from '@/lib/offlineQueue'
+import { clearRejection, enqueueMutation, flushQueue, getRejection } from '@/lib/offlineQueue'
 import skeletonCssRaw from '@/styles/skeleton.css?raw'
 
 // Pravidlo E4 (#276): předávka odeslaná bez signálu má štítek „Čeká na odeslání“,
@@ -77,33 +77,71 @@ describe('Předávka bez signálu: štítek „Čeká na odeslání“', () => {
 
 // #736: server přehrání předávky z fronty odmítne → tab Předávka přestane čekat a nabídne vyplnit znovu.
 describe('Předávka na tabu: odmítnuté přehrání z fronty', () => {
+  const PATH = '/reservations/r-mine/checkout'
   const STAY = { reservationId: 'r-mine', from: '2026-12-08', to: TODAY, phase: 'departure', isCheckoutCompleted: false }
   const SAVED = { isCheckoutCompleted: true, checkoutCompletedByUsername: 'Eva', checkoutCompletedAt: `${TODAY}T09:00:00Z`, checkoutState: { note: 'Klíč je u souseda' } }
   const rejected = Object.assign(new Error('Request failed with status code 404'), {
-    isAxiosError: true, response: { status: 404, data: { message: 'Rezervace nenalezena.' } },
+    isAxiosError: true, response: { status: 404, data: { message: 'Rezervace nenalezena' } },
   })
-
-  it('zruší „Čeká na připojení“, ukáže chybu s vyplněnými údaji a jde předat znovu', async () => {
-    const data: Record<string, unknown> = { '/handover': { myStay: STAY, lastHandover: null }, '/cabin': { departureChecklist: null } }
+  const routes = (myStay: unknown) => {
+    const data: Record<string, unknown> = { '/handover': { myStay, lastHandover: null }, '/cabin': { departureChecklist: null }, [PATH]: SAVED }
     api.get.mockImplementation((url: string) => Promise.resolve({ data: data[url] }))
+  }
+  const noteField = () => screen.getByRole('textbox', { name: /Vzkaz pro dalšího/ })
+
+  /** Předá chatu bez signálu (do fronty) a server přehrání odmítne. */
+  async function handOverOfflineThenReject() {
     renderWithClient(<HandoverPage />)
     fireEvent.change(await screen.findByRole('textbox', { name: /Vzkaz pro dalšího/ }), { target: { value: 'Klíč je u souseda' } })
     fireEvent.click(screen.getByRole('button', { name: 'Předat chatu' }))
     expect(await screen.findByText('Čeká na připojení')).toBeTruthy()
-
     api.request.mockRejectedValue(rejected)
     await act(() => flushQueue())
+  }
+
+  afterEach(() => clearRejection('patch', PATH))
+
+  it('zruší „Čeká na připojení“, ukáže chybu s vyplněnými údaji a jde předat znovu', async () => {
+    routes(STAY)
+    await handOverOfflineThenReject()
 
     expect(screen.queryByText('Čeká na připojení')).toBeNull()
-    const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toContain('Předávka se neuložila')
-    expect(alert.textContent).toContain('Rezervace nenalezena.')
-    expect(screen.getByRole('textbox', { name: /Vzkaz pro dalšího/ })).toHaveProperty('value', 'Klíč je u souseda')
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Předávka se neuložila, server ji po obnovení signálu odmítl: Rezervace nenalezena. Zkontroluj údaje a předej chatu znovu.')
+    expect(noteField()).toHaveProperty('value', 'Klíč je u souseda')
 
-    api.patch.mockResolvedValue({ data: SAVED })
+    let resolve!: (v: unknown) => void
+    api.patch.mockReturnValue(new Promise((r) => { resolve = r }))
     fireEvent.click(screen.getByRole('button', { name: 'Předat chatu' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(api.patch).toHaveBeenLastCalledWith(PATH, { checkoutState: { heatingOff: false, waterOff: false, note: 'Klíč je u souseda' } })
+    await act(async () => resolve({ data: SAVED }))
     expect(await screen.findByRole('region', { name: 'Chata předána' })).toBeTruthy()
-    expect(api.patch).toHaveBeenLastCalledWith('/reservations/r-mine/checkout', { checkoutState: { heatingOff: false, waterOff: false, note: 'Klíč je u souseda' } })
+    expect(getRejection('patch', PATH)).toBeUndefined()
+  })
+
+  it('„Zrušit“ po odmítnutí nevrátí „Čeká na připojení“, ale prázdný formulář', async () => {
+    routes(STAY)
+    await handOverOfflineThenReject()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Zrušit' }))
+
+    expect(screen.queryByText('Čeká na připojení')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(noteField()).toHaveProperty('value', '')
+    expect(getRejection('patch', PATH)).toBeUndefined()
+  })
+
+  it('dokončená předávka má přednost před starším odmítnutím', async () => {
+    enqueueMutation({ method: 'patch', url: PATH, data: { checkoutState: { note: 'Stará' } }, headers: {} } as InternalAxiosRequestConfig)
+    api.request.mockRejectedValue(rejected)
+    await flushQueue()
+    expect(getRejection('patch', PATH)).toBeDefined()
+    routes({ ...STAY, isCheckoutCompleted: true })
+
+    renderWithClient(<HandoverPage />)
+
+    expect(await screen.findByRole('region', { name: 'Chata předána' })).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 })
