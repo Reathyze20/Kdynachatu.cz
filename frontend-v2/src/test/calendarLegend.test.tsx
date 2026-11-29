@@ -55,7 +55,8 @@ describe('CalendarGrid: legend and bar types (#213)', () => {
 
     const own = within(cell('2026-05-12')).getByRole('group', { name: 'Ty, pevná rezervace' })
     expect(own).toHaveTextContent('Ty')
-    expect(within(cell('2026-05-14')).getByRole('group', { name: 'Ty, předběžná rezervace' })).toBeInTheDocument()
+    // Na mobilu je vidět jen „iniciála“: u vlastního pruhu je to taky „Ty“, ne „J“.
+    expect(within(cell('2026-05-14')).getByRole('group', { name: 'Ty, předběžná rezervace' })).toHaveTextContent(/^TyTy$/)
   })
 
   it('marks today for assistive technology and keeps past days locked', () => {

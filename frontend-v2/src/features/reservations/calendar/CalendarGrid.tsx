@@ -258,7 +258,7 @@ export function CalendarGrid({
       </div>
 
       {/* Legenda pruhů (#213): vzorky nesou stejné třídy jako pruhy v mřížce. */}
-      <ul aria-label="Legenda kalendáře" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-(--text-muted)">
+      <ul role="list" aria-label="Legenda kalendáře" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-(--text-muted)">
         {LEGEND.map(({ label, className }) => (
           <li key={label} className="flex items-center gap-2">
             <span aria-hidden="true" className={`${styles.legendSwatch} ${className}`} />
