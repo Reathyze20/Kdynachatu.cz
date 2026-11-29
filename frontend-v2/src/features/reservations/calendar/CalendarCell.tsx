@@ -109,42 +109,16 @@ export function CalendarCell({
       onPointerDown={(e) => onDragStart(e, dateStr, isOtherMonth)}
       onPointerUp={() => onDragEnd(dateStr)}
     >
-      {/* Číslo dne a tečky dovolených na jednom řádku, pod nimi jen pruh (#758). */}
-      <div className={styles.calDayHead}>
-        {/* Tlačítko nese fokus, Enter a mezerník; jeho click probublá do buňky jako klepnutí. */}
-        <button
-          type="button"
-          className={`${styles.dayNum} ${styles.dayButton} ${isOtherMonth ? styles.otherMonthDayNum : ""} ${isPast ? styles.pastDateDayNum : ""}`}
-          aria-label={`${formatLongDate(dateStr, { weekday: true })}, ${occupancy}${isRangeStart ? ", vybraný příjezd" : ""}`}
-          aria-disabled={isPast || undefined}
-          aria-current={isToday ? "date" : undefined}
-        >
-          {date.getDate()}
-        </button>
-
-        <div
-          className={styles.calAvailDots}
-          title={availForDay.length > 0 ? `Mají dovolenou: ${availForDay.map((a) => a.username).join(", ")}` : undefined}
-        >
-          {availForDay.map((a) => {
-            // Dovolená nese zvířátko z profilu; bez něj (nebo se starým emoji) iniciálu (#213).
-            const animal = getAvatarById(a.userAnimalIcon);
-            return (
-              <div
-                key={a.id}
-                className={styles.calAvailBadge}
-                style={{ backgroundColor: toMemberColor(a.userColor) }}
-              >
-                {animal ? (
-                  <img src={animal.src} alt={a.username} className={styles.calAvailAnimal} />
-                ) : (
-                  <span className={styles.calAvailCount}>{memberInitial(a.username)}</span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      {/* Tlačítko nese fokus, Enter a mezerník; jeho click probublá do buňky jako klepnutí. */}
+      <button
+        type="button"
+        className={`${styles.dayNum} ${styles.dayButton} ${isOtherMonth ? styles.otherMonthDayNum : ""} ${isPast ? styles.pastDateDayNum : ""}`}
+        aria-label={`${formatLongDate(dateStr, { weekday: true })}, ${occupancy}${isRangeStart ? ", vybraný příjezd" : ""}`}
+        aria-disabled={isPast || undefined}
+        aria-current={isToday ? "date" : undefined}
+      >
+        {date.getDate()}
+      </button>
 
       <div className={styles.calDayBody}>
         {/* Reservation bars */}
@@ -156,6 +130,7 @@ export function CalendarCell({
                 const isStart = dateStr === r.from;
                 const isEnd = dateStr === r.to;
                 const isSingleDay = isStart && isEnd;
+                const isMiddle = !isStart && !isEnd;
                 const hasOverflowBadge = hiddenCount > 0 && index === visible.length - 1;
                 const isSelected = r.id === selectedReservationId;
 
@@ -170,6 +145,7 @@ export function CalendarCell({
                   hasOverflowBadge ? styles.calBarWithOverflow : "",
                   isSingleDay ? styles.calBarSingle : "",
                   !isSingleDay && isStart ? styles.calBarStart : "",
+                  isMiddle ? styles.calBarMiddle : "",
                   !isSingleDay && isEnd ? styles.calBarEnd : "",
                   isOtherMonth ? styles.otherMonthBar : "",
                   isSelected ? styles.calBarSelected : "",
@@ -215,6 +191,29 @@ export function CalendarCell({
               })}
             </>
           )}
+        </div>
+
+        <div
+          className={styles.calAvailDots}
+          title={availForDay.length > 0 ? `Mají dovolenou: ${availForDay.map((a) => a.username).join(", ")}` : undefined}
+        >
+          {availForDay.map((a) => {
+            // Dovolená nese zvířátko z profilu; bez něj (nebo se starým emoji) iniciálu (#213).
+            const animal = getAvatarById(a.userAnimalIcon);
+            return (
+              <div
+                key={a.id}
+                className={styles.calAvailBadge}
+                style={{ backgroundColor: toMemberColor(a.userColor) }}
+              >
+                {animal ? (
+                  <img src={animal.src} alt={a.username} className={styles.calAvailAnimal} />
+                ) : (
+                  <span className={styles.calAvailCount}>{memberInitial(a.username)}</span>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

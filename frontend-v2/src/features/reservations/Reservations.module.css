@@ -238,23 +238,6 @@
   box-shadow: inset 0 -1px 0 rgb(var(--rule-soft));
 }
 
-.calDayBody {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-/* Číslo dne vlevo, tečky dovolených vpravo na stejném řádku: pod nimi zbývá místo jen pro pruh. */
-.calDayHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 2px;
-  padding: 0 var(--space-xs);
-  flex-shrink: 0;
-  min-width: 0;
-}
-
 .calDay:not(.pastDate):hover {
   background: rgb(var(--inset));
 }
@@ -325,7 +308,7 @@
   font-size: var(--font-size-sm);
   font-weight: 600;
   color: var(--text-main);
-  margin: 0;
+  margin: 0 0 0 var(--space-xs);
   position: relative;
   z-index: 2;
   border-radius: 50%;
@@ -339,6 +322,16 @@
   border: none;
   padding: 0;
   cursor: inherit;
+}
+
+.calDayBody {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex: 1;
+  min-height: 0;
+  gap: 4px;
+  overflow: hidden;
 }
 
 /* ── Range Selection (phantom ribbon via ::before) ─────────────────── */
@@ -484,30 +477,35 @@
   background: rgba(255, 255, 255, 0.96);
 }
 
-/* Jednodenní pobyt: zaoblený a odsazený z obou stran. */
+/* 1. Single-day reservation — fully rounded, spaced from cell edges */
 .calBarSingle {
   border-radius: var(--radius-sm);
   border-width: 1px;
-  margin-left: var(--space-xs);
-  margin-right: var(--space-xs);
+  margin-left: 4px;
+  margin-right: 4px;
 }
 
-/* Začátek pobytu: zaoblený a odsazený zleva, doprava navazuje. */
+/* 2. Start of multi-day — rounded left, flush right to continue ribbon */
 .calBarStart {
   border-top-left-radius: var(--radius-sm);
   border-bottom-left-radius: var(--radius-sm);
   border-width: 1px 0 1px 1px;
-  margin-left: var(--space-xs);
+  margin-left: 4px;
 }
 
-/* Prostředek pobytu i zalomení na konci týdne zůstávají rovné od okraje k okraji (základ .calBar). */
+/* 3. Middle of multi-day (and the week wrap) — no rounding, flush on both sides */
+.calBarMiddle {
+  border-radius: 0;
+  margin-left: 0;
+  margin-right: 0;
+}
 
-/* Konec pobytu: zaoblený a odsazený zprava. */
+/* 4. End of multi-day — rounded right, flush left */
 .calBarEnd {
   border-top-right-radius: var(--radius-sm);
   border-bottom-right-radius: var(--radius-sm);
   border-width: 1px 1px 1px 0;
-  margin-right: var(--space-xs);
+  margin-right: 4px;
 }
 
 /* Typ pruhu (#213): barva = kdo (--bar-color z profilu), tvar = typ, takže jde rozlišit i bez barvy.
@@ -562,15 +560,20 @@
 
 /* ── Availability Dots ─────────────────────────────────────────────── */
 
+/* Tečky dovolených vpravo vedle čísla dne, ať pod číslem zbývá místo jen pro pruh (#758). */
 .calAvailDots {
   display: flex;
-  gap: 2px;
+  flex-wrap: wrap;
+  gap: 4px;
   align-items: center;
   justify-content: flex-end;
-  flex: 0 1 auto;
-  min-width: 0;
-  position: relative;
+  position: absolute;
+  top: 5px;
+  left: 32px;
+  right: var(--space-xs);
   z-index: 2;
+  min-height: 18px;
+  max-height: 18px;
   pointer-events: none;
   overflow: hidden;
 }
@@ -583,8 +586,8 @@
 }
 
 .calAvailBadge {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: var(--radius-full);
   flex-shrink: 0;
   display: inline-flex;
@@ -2143,24 +2146,23 @@ button.btnReset {
   /* ── Day cells: compact but touch-friendly ───────────────────── */
   /* Nízká buňka: číslo dne a pod ním tenký pruh s iniciálou (#758). */
   .calDay {
-    padding-top: 2px;
-    padding-bottom: 3px;
+    padding: 2px 0 3px;
     gap: 2px;
   }
 
-  .calDayHead {
-    padding: 0 2px;
-  }
-
   .dayNum {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     font-size: 0.74rem;
     font-weight: 700;
   }
 
   .today .dayNum {
     font-size: 0.74rem;
+  }
+
+  .calDayBody {
+    gap: 3px;
   }
 
   .selectedDay::after {
@@ -2170,6 +2172,7 @@ button.btnReset {
 
   /* ── Reservation bars: compact overview, details stay in list ── */
   .calBars {
+    gap: 2px;
     flex-basis: 14px;
     min-height: 14px;
     max-height: 14px;
@@ -2178,22 +2181,12 @@ button.btnReset {
 
   .calBar {
     height: 14px;
-    padding: 0 2px;
+    padding: 0 3px;
     font-size: 0;
     font-weight: 600;
-  }
-
-  .calBarSingle {
-    margin-left: 2px;
-    margin-right: 2px;
-  }
-
-  .calBarStart {
-    margin-left: 2px;
-  }
-
-  .calBarEnd {
-    margin-right: 2px;
+    margin-top: 0;
+    margin-bottom: 0;
+    line-height: 1;
   }
 
   .calBarLabel {
@@ -2229,9 +2222,18 @@ button.btnReset {
     font-size: 0.6rem;
   }
 
+  .calAvailDots {
+    gap: 3px;
+    top: 7px;
+    left: 30px;
+    right: 2px;
+    min-height: 14px;
+    max-height: 14px;
+  }
+
   .calAvailBadge {
-    width: 12px;
-    height: 12px;
+    width: 14px;
+    height: 14px;
     border-width: 1px;
   }
 
@@ -2287,6 +2289,14 @@ button.btnReset {
     font-size: 0.68rem;
   }
 
+  .calBar {
+    min-height: 8px;
+  }
+
+  .calBarWithOverflow {
+    padding-right: 0;
+  }
+
   .calBarOverflowBadge {
     font-size: 0.5rem;
   }
@@ -2294,6 +2304,11 @@ button.btnReset {
   .calWeekday {
     font-size: 0.56rem;
     padding: 5px 0;
+  }
+
+  .calAvailBadge {
+    width: 12px;
+    height: 12px;
   }
 
   .calAvailCount {
