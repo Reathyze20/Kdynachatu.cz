@@ -1,5 +1,6 @@
 /**
- * EditOverview — odkaz „Upravit Přehled“ dole na Přehledu a jeho sheet s přepínači (#686, spec #677).
+ * EditOverview — akce „Upravit Přehled“ v hlavičce Přehledu a její sheet s přepínači (#686, spec #677).
+ * V hlavičce je od #765: na desktopu ikona a „Upravit“, na mobilu jen ikona s přístupným názvem a cílem 48 px.
  * SimplifiedNote — jednorázová tichá poznámka pro stávající uživatele, že Přehled je jednodušší.
  * Host ani jedno nevidí (rozhoduje DashboardPage).
  */
@@ -20,12 +21,15 @@ export function EditOverview({ onWriteNote }: EditOverviewProps) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <div className="flex justify-center">
-        <Button variant="ghost" className="text-primary" onClick={() => setOpen(true)}>
-          <SlidersHorizontal size={16} aria-hidden="true" />
-          Upravit Přehled
-        </Button>
-      </div>
+      <Button
+        variant="ghost"
+        aria-label="Upravit Přehled"
+        className="min-w-(--touch-target-min) shrink-0 px-3 text-primary max-md:[&_svg]:size-5"
+        onClick={() => setOpen(true)}
+      >
+        <SlidersHorizontal aria-hidden="true" />
+        <span className="max-md:hidden">Upravit</span>
+      </Button>
       <Modal isOpen={open} onClose={() => setOpen(false)} title="Upravit Přehled" maxWidth="max-w-md">
         <p className="mb-2 text-label text-(--text-muted)">Na chatě teď, Důležité a Visí na tobě uvidíš vždy. Co dalšího chceš vidět?</p>
         <OverviewToggles />

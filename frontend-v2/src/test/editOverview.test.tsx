@@ -154,6 +154,53 @@ describe('Upravit Přehled (#686)', () => {
   })
 })
 
+describe('Upravit Přehled v hlavičce stránky (#765)', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const onDesktop = () => vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(min-width: 1024px)', addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+
+  it('na mobilu je tlačítko v hlavičce s názvem chaty, ne dole pod bloky, a otevře sheet', async () => {
+    setApi(null)
+    renderOverview()
+
+    const header = await screen.findByTestId('cabin-today')
+    expect(within(header).getByRole('heading', { level: 1 })).toBeInTheDocument()
+    const button = within(header).getByRole('button', { name: 'Upravit Přehled' })
+    // Na Přehledu je jediné místo s tímto tlačítkem, dole pod bloky už odkaz není
+    expect(screen.getAllByRole('button', { name: 'Upravit Přehled' })).toHaveLength(1)
+    expect(button.compareDocumentPosition(screen.getByTestId('dashboard-stack')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    fireEvent.click(button)
+    expect(await screen.findByRole('dialog', { name: 'Upravit Přehled' })).toBeInTheDocument()
+  })
+
+  it('na desktopu je tlačítko „Upravit“ v hlavičce stránky nad bloky a otevře sheet', async () => {
+    onDesktop()
+    setApi(null)
+    renderOverview()
+
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Chata U Lesa' })
+    const header = heading.closest('header')
+    expect(header).not.toBeNull()
+    const button = within(header as HTMLElement).getByRole('button', { name: 'Upravit Přehled' })
+    expect(button).toHaveTextContent('Upravit')
+    expect(screen.getAllByRole('button', { name: 'Upravit Přehled' })).toHaveLength(1)
+    expect(button.compareDocumentPosition(screen.getByTestId('dashboard-stack')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    fireEvent.click(button)
+    expect(await screen.findByRole('dialog', { name: 'Upravit Přehled' })).toBeInTheDocument()
+  })
+
+  it('host tlačítko v hlavičce nevidí ani na desktopu', async () => {
+    onDesktop()
+    auth.isGuest = true
+    setApi(null)
+    renderOverview()
+
+    await screen.findByRole('region', { name: 'Chata zatím čeká' })
+    expect(screen.queryByRole('button', { name: 'Upravit Přehled' })).not.toBeInTheDocument()
+  })
+})
+
 describe('jednorázová poznámka o jednodušším Přehledu (#686)', () => {
   it('ukáže se, dokud ji uživatel nezavře; zavření se uloží do preferencí', async () => {
     setApi({ cabinScene: true })
