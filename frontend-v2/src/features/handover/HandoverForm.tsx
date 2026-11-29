@@ -36,9 +36,10 @@ function SwitchRow({ icon, label, checked, onChange }: { icon: ReactNode; label:
   );
 }
 
-/** `initial` = uložená předávka při úpravě; stará `half` se předvybere jako Dostatek. */
-export function HandoverForm({ reservationId, stayRange, initial, onSaved, onQueued }: {
-  reservationId: string; stayRange: string; initial?: CheckoutState | null; onSaved: (status: CheckoutStatus) => void; onQueued: () => void;
+/** `initial` = uložená (nebo serverem odmítnutá) předávka; stará `half` se předvybere jako Dostatek. `onCancel` = „Zrušit“ při úpravě. */
+export function HandoverForm({ reservationId, stayRange, initial, initialError = null, onSaved, onQueued, onCancel }: {
+  reservationId: string; stayRange: string; initial?: CheckoutState | null; initialError?: string | null;
+  onSaved: (status: CheckoutStatus) => void; onQueued: () => void; onCancel?: () => void;
 }) {
   const id = useId();
   const checkout = useCheckoutReservation();
@@ -47,7 +48,7 @@ export function HandoverForm({ reservationId, stayRange, initial, onSaved, onQue
   const [heatingOff, setHeatingOff] = useState(initial?.heatingOff ?? false);
   const [waterOff, setWaterOff] = useState(initial?.waterOff ?? false);
   const [texts, setTexts] = useState({ broken: initial?.broken ?? "", leftBehind: initial?.leftBehind ?? "", note: initial?.note ?? "" });
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -102,9 +103,12 @@ export function HandoverForm({ reservationId, stayRange, initial, onSaved, onQue
         </Card>
       )}
 
-      <Button type="submit" size="lg" className="w-full" pending={checkout.isPending}>
-        {checkout.isPending ? "Ukládám…" : "Předat chatu"}
-      </Button>
+      <div className="flex gap-2">
+        {onCancel && <Button type="button" size="lg" variant="secondary" onClick={onCancel}>Zrušit</Button>}
+        <Button type="submit" size="lg" className="flex-1" pending={checkout.isPending}>
+          {checkout.isPending ? "Ukládám…" : "Předat chatu"}
+        </Button>
+      </div>
       {error && <p role="alert" className="rounded-xl bg-(--status-error-light) p-3 text-label text-(--status-error-dark)">{error}</p>}
     </form>
   );
