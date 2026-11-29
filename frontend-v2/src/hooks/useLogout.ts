@@ -13,7 +13,7 @@ import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import { useQueueLength } from '@/hooks/useOfflineQueue'
-import { discardOwnQueue, flushQueue, getQueueLength } from '@/lib/offlineQueue'
+import { discardOwnQueue, discardOwnRejections, flushQueue, getQueueLength } from '@/lib/offlineQueue'
 import { showToast } from '@/lib/toast'
 
 export interface LogoutPendingChangesDialogProps {
@@ -44,6 +44,7 @@ export function useLogout(beforeLogout?: () => void): UseLogoutResult {
   const logoutNow = useCallback(() => {
     setIsOpen(false)
     beforeLogout?.()
+    discardOwnRejections() // odmítnutá předávka s texty nezůstane v paměti dalšímu uživateli (#736)
     logout()
     showToast('Odhlášeno.', 'info')
     navigate('/login', { replace: true })

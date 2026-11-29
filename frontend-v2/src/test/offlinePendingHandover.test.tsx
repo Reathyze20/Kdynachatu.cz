@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { InternalAxiosRequestConfig } from 'axios'
 import type { ReactNode } from 'react'
@@ -83,8 +83,8 @@ describe('Předávka na tabu: odmítnuté přehrání z fronty', () => {
   const rejected = Object.assign(new Error('Request failed with status code 404'), {
     isAxiosError: true, response: { status: 404, data: { message: 'Rezervace nenalezena' } },
   })
-  const routes = (myStay: unknown) => {
-    const data: Record<string, unknown> = { '/handover': { myStay, lastHandover: null }, '/cabin': { departureChecklist: null }, [PATH]: SAVED }
+  const routes = (myStay: unknown, saved: unknown = SAVED) => {
+    const data: Record<string, unknown> = { '/handover': { myStay, lastHandover: null }, '/cabin': { departureChecklist: null }, [PATH]: saved }
     api.get.mockImplementation((url: string) => Promise.resolve({ data: data[url] }))
   }
   const noteField = () => screen.getByRole('textbox', { name: /Vzkaz pro dalšího/ })
@@ -143,5 +143,39 @@ describe('Předávka na tabu: odmítnuté přehrání z fronty', () => {
 
     expect(await screen.findByRole('region', { name: 'Chata předána' })).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('odmítnutá úprava dokončené předávky (dokončení starší než úprava) ukáže formulář s úpravou', async () => {
+    routes({ ...STAY, isCheckoutCompleted: true }, { ...SAVED, checkoutCompletedAt: `${TODAY}T07:00:00Z` })
+    renderWithClient(<HandoverPage />)
+    fireEvent.click(within(await screen.findByRole('region', { name: 'Chata předána' })).getByRole('button', { name: 'Upravit předávku' }))
+    fireEvent.change(noteField(), { target: { value: 'Nový vzkaz' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Předat chatu' }))
+    expect(await screen.findByText('Čeká na připojení')).toBeTruthy()
+
+    api.request.mockRejectedValue({ ...rejected, response: { status: 404, data: { message: 'Rezervace nenalezena.' } } })
+    await act(() => flushQueue())
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Předávka se neuložila, server ji po obnovení signálu odmítl: Rezervace nenalezena. Zkontroluj údaje a předej chatu znovu.')
+    expect(noteField()).toHaveProperty('value', 'Nový vzkaz')
+    expect(screen.queryByRole('region', { name: 'Chata předána' })).toBeNull()
+  })
+
+  it('úspěšné předání v detailu pobytu zapomene starší odmítnutí', async () => {
+    const path = '/reservations/r-2/checkout'
+    enqueueMutation({ method: 'patch', url: path, data: {}, headers: {} } as InternalAxiosRequestConfig)
+    api.request.mockRejectedValue(rejected)
+    await flushQueue()
+    expect(getRejection('patch', path)).toBeDefined()
+    api.patch.mockResolvedValue({ data: SAVED })
+    const reservation: Reservation = {
+      id: 'r-2', userId: 'u-eva', username: 'Eva', from: '2026-12-08', to: TODAY, purpose: 'Víkend', status: 'primary', isCheckoutCompleted: false,
+    }
+    renderWithClient(<CheckoutSection reservation={reservation} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Potvrdit odjezd' }))
+
+    await waitFor(() => expect(getRejection('patch', path)).toBeUndefined())
   })
 })

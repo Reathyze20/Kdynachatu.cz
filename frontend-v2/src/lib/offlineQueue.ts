@@ -122,7 +122,7 @@ export function getQueueLength(): number {
 /** Zahodí změny přihlášeného uživatele v aktivní chatě; cizí položky nechá (odhlášení, #537). */
 export function discardOwnQueue(): void {
   const owner = currentOwner()
-  for (const [key, rejection] of rejections) if (isOwnedBy(rejection, owner)) rejections.delete(key)
+  discardOwnRejections()
   writeQueue(readQueue().filter((entry) => !isOwnedBy(entry, owner)))
 }
 
@@ -136,6 +136,8 @@ export function isMutationQueued(method: string, url: string): boolean {
 export interface QueueRejection extends QueueOwner {
   message: string | null
   data?: unknown
+  /** Kdy změna vznikla (offline): novější dokončení předávky odmítnutí přebije */
+  queuedAt: string
 }
 
 /** Jen v paměti a jen pro předávku: po reloadu stránky zbude obecný toast o odmítnutých změnách. */
@@ -149,9 +151,20 @@ export function getRejection(method: string, url: string): QueueRejection | unde
   return rejection && isOwnedBy(rejection, currentOwner()) ? rejection : undefined
 }
 
-/** Zapomene odmítnutí (změna odeslána znovu nebo zrušena). */
+function deleteRejection(key: string, owner: QueueOwner): boolean {
+  const rejection = rejections.get(key)
+  return !!rejection && isOwnedBy(rejection, owner) && rejections.delete(key)
+}
+
+/** Zapomene odmítnutí přihlášeného uživatele (změna odeslána znovu nebo zrušena); cizí nechá. */
 export function clearRejection(method: string, url: string): void {
-  if (rejections.delete(rejectionKey(method, url))) window.dispatchEvent(new CustomEvent('offline-queue:changed'))
+  if (deleteRejection(rejectionKey(method, url), currentOwner())) window.dispatchEvent(new CustomEvent('offline-queue:changed'))
+}
+
+/** Zapomene všechna odmítnutí přihlášeného uživatele v aktivní chatě (odhlášení). */
+export function discardOwnRejections(): void {
+  const owner = currentOwner()
+  for (const key of [...rejections.keys()]) deleteRejection(key, owner)
 }
 
 function serverMessage(err: unknown): string | null {
@@ -239,7 +252,7 @@ export async function flushQueue(): Promise<number> {
           headers: { [REPLAY_HEADER]: '1' },
         })
         sent += 1
-        rejections.delete(rejectionKey(entry.method, entry.url))
+        deleteRejection(rejectionKey(entry.method, entry.url), entry)
         writeQueue(readQueue().filter((q) => q.id !== entry.id))
       } catch (err) {
         const status = (err as { response?: { status?: number } }).response?.status
@@ -251,7 +264,7 @@ export async function flushQueue(): Promise<number> {
         dropped += 1
         if (entry.method === 'patch' && CHECKOUT_URL.test(entry.url)) {
           rejections.set(rejectionKey(entry.method, entry.url), {
-            message: serverMessage(err), data: entry.data, userId: entry.userId, cabinId: entry.cabinId,
+            message: serverMessage(err), data: entry.data, queuedAt: entry.queuedAt, userId: entry.userId, cabinId: entry.cabinId,
           })
         }
         writeQueue(readQueue().filter((q) => q.id !== entry.id))

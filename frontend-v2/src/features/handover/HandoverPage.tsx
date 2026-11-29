@@ -46,7 +46,7 @@ function MyStayCard({ stay, onLeaveEarly }: { stay: HandoverOverview["myStay"]; 
 }
 
 const rejectedMessage = (message: string | null) => {
-  const detail = message?.trim().replace(/[^.!?]$/, "$&.");
+  const detail = message?.trim().replace(/[^.!?…]$/, "$&.");
   return `Předávka se neuložila, server ji po obnovení signálu odmítl${detail ? `: ${detail}` : "."} Zkontroluj údaje a předej chatu znovu.`;
 };
 
@@ -63,7 +63,9 @@ function MyHandover({ overview: { myStay: stay, lastHandover } }: { overview: Ha
   const inWindow = stay?.phase === "departure" || leavingEarly;
   const done = !!stay?.isCheckoutCompleted || !!saved;
   const rejection = useCheckoutRejection(id);
-  const rejected = done ? undefined : rejection; // dokončená předávka má přednost
+  // Dokončení novější než odmítnutá změna má přednost; odmítnutá úprava dokončené předávky se ukáže
+  const doneAt = current?.checkoutCompletedAt;
+  const rejected = rejection && (!done || (!!doneAt && Date.parse(doneAt) < Date.parse(rejection.queuedAt))) ? rejection : undefined;
   const closeForm = () => { setEditing(false); setQueued(false); clearRejection("patch", checkoutPath(id)); };
 
   if (stay && (pending || (queued && !rejected && !stay.isCheckoutCompleted))) {

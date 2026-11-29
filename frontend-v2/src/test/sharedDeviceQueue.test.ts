@@ -143,8 +143,24 @@ describe('Odmítnuté přehrání (#736)', () => {
     expect(getRejection('patch', '/reservations/r-1/checkout')).toBeUndefined()
     signIn('u-jana', 'cabin-2')
     expect(getRejection('patch', '/reservations/r-1/checkout')).toBeUndefined()
+    signIn('u-petr', 'cabin-1')
+    clearRejection('patch', '/reservations/r-1/checkout') // cizí odmítnutí nezmizí
     signIn('u-jana', 'cabin-1')
+    expect(getRejection('patch', '/reservations/r-1/checkout')).toBeDefined()
     clearRejection('patch', '/reservations/r-1/checkout')
+    expect(getRejection('patch', '/reservations/r-1/checkout')).toBeUndefined()
+  })
+
+  it('úspěšné přehrání téže předávky zapomene starší odmítnutí', async () => {
+    signIn('u-jana', 'cabin-1')
+    queue('patch', '/reservations/r-1/checkout', { checkoutState: { note: 'První' } })
+    api.request.mockRejectedValueOnce(new AxiosError('Server', 'ERR_BAD_RESPONSE', undefined, null, { status: 500, data: {} } as AxiosResponse))
+    await flushQueue()
+    expect(getRejection('patch', '/reservations/r-1/checkout')).toBeDefined()
+
+    queue('patch', '/reservations/r-1/checkout', { checkoutState: { note: 'Druhá' } })
+    await flushQueue()
+
     expect(getRejection('patch', '/reservations/r-1/checkout')).toBeUndefined()
   })
 
