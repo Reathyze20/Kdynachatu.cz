@@ -25,6 +25,7 @@ import { useNavigate } from 'react-router-dom'
 import { LogOut, ScrollText, Shield } from 'lucide-react'
 import { ADMIN_NAV } from '@/lib/navRoutes'
 import { OverviewToggles } from '@/features/dashboard/OverviewToggles'
+import { ResetOverviewButton } from '@/features/dashboard/EditOverview'
 
 interface ProfileData {
   email: string
@@ -501,6 +502,7 @@ export function ProfileDrawer({ isOpen, onClose }: ProfileDrawerProps) {
                 <h3 id={overviewHeadingId} className="text-card-title text-(--text-main)">Přehled</h3>
                 <p className="mt-1 text-label text-(--text-muted)">Co chceš vidět na Přehledu. Platí na všech tvých zařízeních.</p>
                 <OverviewToggles />
+                <ResetOverviewButton className="mt-3 w-full">Obnovit výchozí rozložení</ResetOverviewButton>
               </div>
             )}
 

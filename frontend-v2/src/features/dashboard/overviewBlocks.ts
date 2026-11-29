@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { authApi, PROFILE_KEY, type DashboardBlockId, type DashboardLayout, type DashboardPrefs, type UserProfile } from "@/api/auth";
 import { handleMutationError } from "@/lib/mutationError";
 import { isQueuedOffline } from "@/lib/offlineQueue";
+import { showToast } from "@/lib/toast";
 
 /** Přepínatelné bloky v pevném pořadí Přehledu. */
 export const OVERVIEW_TOGGLES = ["weather", "cabinScene", "sinceLast", "laterAndFree", "stayForecast", "regionEvents", "noticeboard"] as const;
@@ -42,6 +43,18 @@ const DEFAULT_LAYOUT: Readonly<Record<keyof DashboardLayout, readonly DashboardB
   right: ["cabinScene", "sinceLast", "laterAndFree", "stayForecast", "noticeboard"],
 };
 const BLOCK_IDS: readonly unknown[] = [...DEFAULT_LAYOUT.left, ...DEFAULT_LAYOUT.right];
+
+/** Názvy přesouvatelných bloků v hlavičce režimu úprav (#770, spec #768). */
+export const BLOCK_LABELS: Record<DashboardBlockId, string> = { ...OVERVIEW_TOGGLE_LABELS, now: "Na chatě teď", important: "Důležité", stayForecast: "Počasí na pobyt" };
+
+/** Na chatě teď a Důležité jdou přesunout, ale ne skrýt (spec #677); ostatní bloky mají přepínač se stejným id. */
+export const isFixedBlock = (id: DashboardBlockId): id is "now" | "important" => id === "now" || id === "important";
+
+/** Vrácený skrytý blok se zapne a zařadí na konec pravého sloupce (#770). */
+export function showBlockChange(layout: DashboardLayout, id: OverviewToggle & DashboardBlockId): DashboardPrefs {
+  const others = (ids: DashboardBlockId[]) => ids.filter((other) => other !== id);
+  return { [id]: true, layout: { left: others(layout.left), right: [...others(layout.right), id] } };
+}
 
 /**
  * Uložené rozložení po normalizaci (zrcadlí `effectiveDashboardLayout`): neznámá id a duplicity zahodí,
@@ -93,7 +106,7 @@ export function useDashboardPrefs(enabled: boolean): DashboardPrefs | null | und
 const PREFS_MUTATION_KEY = ["dashboardPrefs"] as const;
 
 /**
- * Uloží změnu preferencí Přehledu (#686). Optimisticky: Přehled, sheet i profil čtou stejný dotaz,
+ * Uloží změnu preferencí Přehledu (#686). Optimisticky: Přehled, režim úprav i profil čtou stejný dotaz,
  * takže se změna projeví všude hned. Při chybě serveru se vrátí původní stav a ukáže se toast;
  * změna uložená do offline fronty zůstane (odešle se po připojení).
  */
@@ -102,10 +115,11 @@ export function useUpdateDashboardPrefs({ quiet = false } = {}) {
   return useMutation({
     mutationKey: PREFS_MUTATION_KEY,
     mutationFn: authApi.updateDashboardPrefs,
-    onMutate: async (change: DashboardPrefs) => {
+    // null = výchozí stav všeho (Obnovit výchozí, #770)
+    onMutate: async (change: DashboardPrefs | null) => {
       await queryClient.cancelQueries({ queryKey: PROFILE_KEY });
       const previous = queryClient.getQueryData<UserProfile>(PROFILE_KEY);
-      queryClient.setQueryData<UserProfile>(PROFILE_KEY, (old) => old && { ...old, dashboardPrefs: { ...old.dashboardPrefs, ...change } });
+      queryClient.setQueryData<UserProfile>(PROFILE_KEY, (old) => old && { ...old, dashboardPrefs: change && { ...old.dashboardPrefs, ...change } });
       return { previous };
     },
     onError: (error: Error, _change, context) => {
@@ -118,4 +132,15 @@ export function useUpdateDashboardPrefs({ quiet = false } = {}) {
       if (queryClient.isMutating({ mutationKey: PREFS_MUTATION_KEY }) <= 1) void queryClient.invalidateQueries({ queryKey: PROFILE_KEY });
     },
   });
+}
+
+/** Obnovit výchozí (#770): rozložení i viditelnost na výchozí, bez dialogu; toast nabídne Vrátit předchozí preference. */
+export function useResetOverview() {
+  const prefs = useDashboardPrefs(/* enabled */ true);
+  const { mutate } = useUpdateDashboardPrefs();
+  return () => {
+    const previous = prefs ?? null;
+    mutate(null);
+    showToast({ title: "Rozložení obnoveno.", action: { label: "Vrátit", onClick: () => mutate(previous) } }, "success");
+  };
 }

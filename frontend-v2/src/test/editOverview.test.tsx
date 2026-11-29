@@ -8,7 +8,7 @@ import { Toast } from '@/components/shared/Toast'
 import apiClient from '@/api/client'
 import type { DashboardReservationsData } from '@/api/dashboard'
 
-// „Upravit Přehled“ a sekce „Přehled“ v Můj profil (#686, spec #677). Fiktivní účet a chata, žádná data rodiny.
+// Režim úprav Přehledu (#770, spec #768; dřív sheet, #686) a sekce „Přehled“ v Můj profil. Fiktivní účet a chata, žádná data rodiny.
 const { responses } = vi.hoisted(() => ({ responses: new Map<string, unknown>() }))
 vi.mock('@/api/client', () => ({
   default: {
@@ -34,9 +34,8 @@ const EMPTY: DashboardReservationsData = {
   nextFreeWeekend: null, lastStay: null, stats: { myNightsThisYear: 0, totalStaysThisMonth: 0 },
 }
 const TOGGLE_ORDER = ['Počasí', 'Scéna chaty', 'Od minule', 'Potom a volno', 'Předpověď na pobyt', 'Akce v kraji', 'Nástěnka']
-const NOTE_TEXT = 'Přehled je jednodušší. Co chceš vidět, si zapneš v Upravit Přehled.'
 
-function setApi(dashboardPrefs: Record<string, boolean> | null) {
+function setApi(dashboardPrefs: Record<string, unknown> | null) {
   responses.set('/users/me', { id: 'u-eva', username: 'Eva', email: 'eva@example.test', color: '#5d9b62', animalIcon: null, role: 'user', isEmailVerified: true, dashboardPrefs })
   responses.set('/cabin', { id: 'c-1', name: 'Chata U Lesa', weatherLocation: null, departureChecklist: [] })
   responses.set('/dashboard/reservations', EMPTY)
@@ -66,13 +65,14 @@ function renderOverview({ withProfile = false } = {}) {
   )
 }
 
-async function openEditSheet() {
+async function openEditMode() {
   fireEvent.click(await screen.findByRole('button', { name: 'Upravit Přehled' }))
-  const sheet = await screen.findByRole('dialog', { name: 'Upravit Přehled' })
+  const bar = await screen.findByRole('region', { name: 'Upravuješ Přehled' })
   // Přepnout jde, až dorazí uložené preference
-  await waitFor(() => expect(within(sheet).getByRole('switch', { name: 'Počasí' })).toBeEnabled())
-  return sheet
+  await waitFor(() => expect(within(bar).getByRole('switch', { name: 'Počasí' })).toBeEnabled())
+  return bar
 }
+const hiddenTray = () => screen.getByRole('region', { name: 'Skryté bloky – klepnutím vrátíš' })
 const sceneShown = () => screen.queryByRole('img', { name: /^Scéna chaty/ })
 
 beforeEach(() => {
@@ -84,73 +84,95 @@ afterEach(() => {
   auth.isGuest = false
 })
 
-describe('Upravit Přehled (#686)', () => {
-  it('odkaz otevře sheet s přepínači v pevném pořadí a odkazem „Napsat vzkaz“', async () => {
-    setApi(null)
+describe('režim úprav Přehledu (#770, dřív sheet #686)', () => {
+  it('Upravit zapne režim úprav s lištou a hlavičkami bloků, Skrýt blok schová, Hotovo vrátí fokus', async () => {
+    setApi({ noticeboard: true })
     renderOverview()
 
-    const sheet = await openEditSheet()
-    const toggles = within(sheet).getAllByRole('switch')
-    expect(toggles.map((t) => t.closest('label')?.textContent)).toEqual(TOGGLE_ORDER)
-    // Výchozí stav: zapnuté je jen Počasí
-    expect(toggles.map((t) => (t as HTMLInputElement).checked)).toEqual([true, false, false, false, false, false, false])
-    expect(within(sheet).getByRole('button', { name: 'Napsat vzkaz' })).toBeInTheDocument()
+    const bar = await openEditMode()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(within(bar).getAllByRole('switch').map((t) => t.closest('label')?.textContent)).toEqual(['Počasí', 'Akce v kraji'])
+    // Na chatě teď a Důležité jsou vidět vždy, i prázdné; místo Skrýt mají zámek
+    for (const name of ['Na chatě teď', 'Důležité']) {
+      const block = screen.getByRole('region', { name })
+      expect(within(block).getByRole('img', { name: 'Vždy vidět, nejde skrýt' })).toBeInTheDocument()
+      expect(within(block).queryByRole('button', { name: /^Skrýt/ })).not.toBeInTheDocument()
+    }
+    // Obsah bloku je jen náhled
+    expect(screen.getByTestId('dashboard-handover-widget').closest('[inert]')).not.toBeNull()
+    expect(within(hiddenTray()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Scéna chaty', 'Od minule', 'Potom a volno', 'Počasí na pobyt'])
+    // Skrýt blok schová, přesune mezi skryté bloky a uloží
+    fireEvent.click(within(screen.getByRole('region', { name: 'Nástěnka' })).getByRole('button', { name: 'Skrýt blok Nástěnka' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Nástěnka' })).not.toBeInTheDocument())
+    expect(within(hiddenTray()).getAllByRole('button').at(-1)).toHaveTextContent('Nástěnka')
+    expect(apiClient.patch).toHaveBeenCalledWith('/users/me', { dashboardPrefs: { noticeboard: false } })
+
+    fireEvent.click(within(bar).getByRole('button', { name: 'Hotovo' }))
+    expect(screen.queryByRole('region', { name: 'Upravuješ Přehled' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Upravit Přehled' })).toHaveFocus()
   })
 
-  it('zapnutý blok se na Přehledu objeví hned, ještě než server odpoví, a uloží se přes PATCH /users/me', async () => {
+  it('klepnutí na skrytý blok ho ukáže hned, ještě než server odpoví, a uloží ho na konec pravého sloupce', async () => {
     setApi(null)
     renderOverview()
     await screen.findByRole('region', { name: 'Chata zatím čeká' })
     expect(sceneShown()).not.toBeInTheDocument()
 
-    const sheet = await openEditSheet()
-    fireEvent.click(within(sheet).getByRole('switch', { name: 'Scéna chaty' }))
+    await openEditMode()
+    fireEvent.click(within(hiddenTray()).getByRole('button', { name: 'Scéna chaty' }))
 
     // PATCH v tomhle testu nikdy neodpoví: změna se ukáže bez čekání na server
-    await waitFor(() => expect(within(sheet).getByRole('switch', { name: 'Scéna chaty' })).toBeChecked())
     expect(await screen.findByRole('img', { name: /^Scéna chaty/ })).toBeInTheDocument()
-    expect(apiClient.patch).toHaveBeenCalledWith('/users/me', { dashboardPrefs: { cabinScene: true } })
+    expect(within(hiddenTray()).queryByRole('button', { name: 'Scéna chaty' })).not.toBeInTheDocument()
+    const layout = { left: ['now', 'important'], right: ['sinceLast', 'laterAndFree', 'stayForecast', 'noticeboard', 'cabinScene'] }
+    expect(apiClient.patch).toHaveBeenCalledWith('/users/me', { dashboardPrefs: { cabinScene: true, layout } })
   })
 
   it('vypnuté Počasí z Přehledu zmizí a po uložení zůstane vypnuté', async () => {
     setApi(null)
     patchSucceeds()
     renderOverview()
-    const sheet = await openEditSheet()
-    fireEvent.click(within(sheet).getByRole('switch', { name: 'Počasí' }))
+    const bar = await openEditMode()
+    fireEvent.click(within(bar).getByRole('switch', { name: 'Počasí' }))
 
     await waitFor(() => expect(apiClient.patch).toHaveBeenCalledWith('/users/me', { dashboardPrefs: { weather: false } }))
     // Po uložení se stav srovná se serverem a přepínač zůstane vypnutý
     await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(within(sheet).getByRole('switch', { name: 'Počasí' })).not.toBeChecked()
+    expect(within(bar).getByRole('switch', { name: 'Počasí' })).not.toBeChecked()
   })
 
-  it('když server změnu odmítne, přepínač i Přehled se vrátí a ukáže se toast', async () => {
+  it('když server změnu odmítne, Přehled se vrátí a ukáže se toast', async () => {
     setApi(null)
     let reject: (err: Error) => void = () => {}
     vi.mocked(apiClient.patch).mockImplementation(() => new Promise((_resolve, rej) => { reject = rej }))
     render(<Toast />)
     renderOverview()
-    const sheet = await openEditSheet()
-    fireEvent.click(within(sheet).getByRole('switch', { name: 'Scéna chaty' }))
+    await openEditMode()
+    fireEvent.click(within(hiddenTray()).getByRole('button', { name: 'Scéna chaty' }))
     expect(await screen.findByRole('img', { name: /^Scéna chaty/ })).toBeInTheDocument()
 
     reject(Object.assign(new Error('Request failed with status code 500'), { response: { status: 500, data: { message: 'Chyba serveru' } } }))
 
     expect(await screen.findByTestId('toast')).toHaveTextContent('Nastavení Přehledu se nepodařilo uložit')
-    await waitFor(() => expect(within(sheet).getByRole('switch', { name: 'Scéna chaty' })).not.toBeChecked())
+    await waitFor(() => expect(within(hiddenTray()).getByRole('button', { name: 'Scéna chaty' })).toBeInTheDocument())
     expect(sceneShown()).not.toBeInTheDocument()
   })
 
-  it('„Napsat vzkaz“ otevře nástěnku, i když karta Nástěnka zapnutá není', async () => {
-    setApi(null)
+  it('Obnovit výchozí pošle dashboardPrefs: null bez dialogu a Vrátit v toastu obnoví předchozí preference', async () => {
+    const saved = { noticeboard: true, layout: { left: ['important', 'now'], right: ['noticeboard'] } }
+    setApi(saved)
+    render(<Toast />)
     renderOverview()
-    const sheet = await openEditSheet()
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Napsat vzkaz' }))
+    const bar = await openEditMode()
+    fireEvent.click(within(bar).getByRole('button', { name: 'Obnovit výchozí' }))
 
-    const noteSheet = await screen.findByRole('dialog', { name: 'Vzkaz' })
-    expect(within(noteSheet).getByRole('textbox', { name: 'Vzkaz' })).toHaveValue('')
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Upravit Přehled' })).not.toBeInTheDocument())
+    await waitFor(() => expect(apiClient.patch).toHaveBeenCalledWith('/users/me', { dashboardPrefs: null }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await within(hiddenTray()).findByRole('button', { name: 'Nástěnka' })).toBeInTheDocument()
+    const toast = await screen.findByTestId('toast')
+    expect(toast).toHaveTextContent('Rozložení obnoveno.')
+    fireEvent.click(within(toast).getByRole('button', { name: 'Vrátit' }))
+    await waitFor(() => expect(apiClient.patch).toHaveBeenLastCalledWith('/users/me', { dashboardPrefs: saved }))
   })
 })
 
@@ -158,7 +180,7 @@ describe('Upravit Přehled v hlavičce stránky (#765)', () => {
   afterEach(() => vi.unstubAllGlobals())
   const onDesktop = () => vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(min-width: 1024px)', addEventListener: vi.fn(), removeEventListener: vi.fn() }))
 
-  it('na mobilu je tlačítko v hlavičce s názvem chaty, ne dole pod bloky, a otevře sheet', async () => {
+  it('na mobilu je tlačítko v hlavičce s názvem chaty, ne dole pod bloky, a zapne režim úprav', async () => {
     setApi(null)
     renderOverview()
 
@@ -170,10 +192,10 @@ describe('Upravit Přehled v hlavičce stránky (#765)', () => {
     expect(button.compareDocumentPosition(screen.getByTestId('dashboard-stack')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
     fireEvent.click(button)
-    expect(await screen.findByRole('dialog', { name: 'Upravit Přehled' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Upravuješ Přehled' })).toHaveTextContent('V hlavičce Přehledu:')
   })
 
-  it('na desktopu je tlačítko „Upravit“ v hlavičce stránky nad bloky a otevře sheet', async () => {
+  it('na desktopu je tlačítko „Upravit“ v hlavičce stránky nad bloky a zapne režim úprav', async () => {
     onDesktop()
     setApi(null)
     renderOverview()
@@ -187,7 +209,7 @@ describe('Upravit Přehled v hlavičce stránky (#765)', () => {
     expect(button.compareDocumentPosition(screen.getByTestId('dashboard-stack')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
     fireEvent.click(button)
-    expect(await screen.findByRole('dialog', { name: 'Upravit Přehled' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Upravuješ Přehled' })).toHaveTextContent('V levém menu:')
   })
 
   it('host tlačítko v hlavičce nevidí ani na desktopu', async () => {
@@ -201,29 +223,8 @@ describe('Upravit Přehled v hlavičce stránky (#765)', () => {
   })
 })
 
-describe('jednorázová poznámka o jednodušším Přehledu (#686)', () => {
-  it('ukáže se, dokud ji uživatel nezavře; zavření se uloží do preferencí', async () => {
-    setApi({ cabinScene: true })
-    renderOverview()
-
-    expect(await screen.findByText(NOTE_TEXT)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Zavřít poznámku' }))
-
-    await waitFor(() => expect(screen.queryByText(NOTE_TEXT)).not.toBeInTheDocument())
-    expect(apiClient.patch).toHaveBeenCalledWith('/users/me', { dashboardPrefs: { simplifiedNoteDismissed: true } })
-  })
-
-  it('kdo ji už zavřel, ten ji neuvidí', async () => {
-    setApi({ simplifiedNoteDismissed: true })
-    renderOverview()
-
-    await screen.findByRole('button', { name: 'Upravit Přehled' })
-    expect(screen.queryByText(NOTE_TEXT)).not.toBeInTheDocument()
-  })
-})
-
 describe('Přehled v Můj profil (#686)', () => {
-  it('profil má stejné přepínače a se sheetem na Přehledu ukazuje stejný stav', async () => {
+  it('profil má stejné přepínače a s režimem úprav na Přehledu ukazuje stejný stav', async () => {
     setApi(null)
     renderOverview({ withProfile: true })
 
@@ -234,15 +235,21 @@ describe('Přehled v Můj profil (#686)', () => {
     fireEvent.click(within(section).getByRole('switch', { name: 'Nástěnka' }))
 
     expect(await screen.findByTestId('dashboard-handover-widget')).toBeInTheDocument()
-    const sheet = await openEditSheet()
-    expect(within(sheet).getByRole('switch', { name: 'Nástěnka' })).toBeChecked()
-    fireEvent.click(within(sheet).getByRole('switch', { name: 'Nástěnka' }))
+    await openEditMode()
+    fireEvent.click(screen.getByRole('button', { name: 'Skrýt blok Nástěnka' }))
     await waitFor(() => expect(within(section).getByRole('switch', { name: 'Nástěnka' })).not.toBeChecked())
+  })
+
+  it('v profilu je Obnovit výchozí rozložení (#770)', async () => {
+    setApi({ noticeboard: true })
+    renderOverview({ withProfile: true })
+    fireEvent.click(within(await screen.findByRole('group', { name: 'Přehled' })).getByRole('button', { name: 'Obnovit výchozí rozložení' }))
+    await waitFor(() => expect(apiClient.patch).toHaveBeenCalledWith('/users/me', { dashboardPrefs: null }))
   })
 })
 
 describe('host (#686)', () => {
-  it('nevidí odkaz Upravit Přehled, poznámku ani sekci Přehled v profilu', async () => {
+  it('nevidí odkaz Upravit Přehled ani sekci Přehled v profilu', async () => {
     auth.isGuest = true
     setApi(null)
     renderOverview({ withProfile: true })
@@ -250,7 +257,6 @@ describe('host (#686)', () => {
     await screen.findByRole('region', { name: 'Chata zatím čeká' })
     await screen.findByText('Můj profil')
     expect(screen.queryByRole('button', { name: 'Upravit Přehled' })).not.toBeInTheDocument()
-    expect(screen.queryByText(NOTE_TEXT)).not.toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Přehled' })).not.toBeInTheDocument()
     expect(screen.queryByRole('switch', { name: 'Počasí' })).not.toBeInTheDocument()
   })

@@ -1,63 +1,102 @@
 /**
- * EditOverview — akce „Upravit Přehled“ v hlavičce Přehledu a její sheet s přepínači (#686, spec #677).
- * V hlavičce je od #765: na desktopu ikona a „Upravit“, na mobilu jen ikona s přístupným názvem a cílem 48 px.
- * SimplifiedNote — jednorázová tichá poznámka pro stávající uživatele, že Přehled je jednodušší.
- * Host ani jedno nevidí (rozhoduje DashboardPage).
+ * EditOverview — režim úprav přímo na Přehledu (#770, spec #768, mock docs/design/12-upravit-prehled.html).
+ * „Upravit“ v hlavičce Přehledu (#765) ho zapne: na desktopu ikona a „Upravit“, na mobilu jen ikona s cílem 48 px.
+ * Lišta nahoře, hlavička bloku se Skrýt (nebo zámkem) a skryté bloky dole; každá změna se ukládá hned.
+ * Přesouvání bloků přidá #771, do té doby úchyt pro přetažení ani šipky nejsou. Host režim nemá (rozhoduje DashboardPage).
  */
-import { useState } from "react";
-import { PenLine, SlidersHorizontal, X } from "lucide-react";
+import { useEffect, useId, useRef, type ReactNode, type Ref } from "react";
+import { Lock, Plus, SlidersHorizontal } from "lucide-react";
+import type { DashboardBlockId, DashboardLayout } from "@/api/auth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/shared/Card";
-import { Modal } from "@/components/shared/Modal";
-import { OverviewToggles } from "./OverviewToggles";
-import { useUpdateDashboardPrefs } from "./overviewBlocks";
+import { OverviewToggles, SceneModeChoice } from "./OverviewToggles";
+import { BLOCK_LABELS, isFixedBlock, showBlockChange, useResetOverview, useUpdateDashboardPrefs } from "./overviewBlocks";
 
-interface EditOverviewProps {
-  /** „Napsat vzkaz“: otevře nástěnku, i když karta Nástěnka zapnutá není. */
-  onWriteNote: () => void;
-}
-
-export function EditOverview({ onWriteNote }: EditOverviewProps) {
-  const [open, setOpen] = useState(false);
+export function EditOverviewButton({ onClick, ref }: { onClick: () => void; ref?: Ref<HTMLButtonElement> }) {
   return (
-    <>
-      {/* Na mobilu jako size="icon" (48 px, ikona 20 px), od md ikona s textem; Button variantu s přepnutím nemá */}
-      <Button
-        variant="ghost"
-        aria-label="Upravit Přehled"
-        className="min-w-(--touch-target-min) shrink-0 px-3 text-primary max-md:[&_svg]:size-5"
-        onClick={() => setOpen(true)}
-      >
-        <SlidersHorizontal aria-hidden="true" />
-        <span className="max-md:hidden">Upravit</span>
-      </Button>
-      <Modal isOpen={open} onClose={() => setOpen(false)} title="Upravit Přehled" maxWidth="max-w-md">
-        <p className="mb-2 text-label text-(--text-muted)">Na chatě teď, Důležité a Visí na tobě uvidíš vždy. Co dalšího chceš vidět?</p>
-        <OverviewToggles />
-        <Button
-          variant="secondary"
-          className="mt-4 w-full"
-          onClick={() => {
-            setOpen(false);
-            onWriteNote();
-          }}
-        >
-          <PenLine size={16} aria-hidden="true" />
-          Napsat vzkaz
-        </Button>
-      </Modal>
-    </>
+    // Na mobilu jako size="icon" (48 px, ikona 20 px), od md ikona s textem; Button variantu s přepnutím nemá
+    <Button
+      ref={ref}
+      variant="ghost"
+      aria-label="Upravit Přehled"
+      className="min-w-(--touch-target-min) shrink-0 px-3 text-primary max-md:[&_svg]:size-5"
+      onClick={onClick}
+    >
+      <SlidersHorizontal aria-hidden="true" />
+      <span className="max-md:hidden">Upravit</span>
+    </Button>
   );
 }
 
-export function SimplifiedNote() {
+/** Obnovit výchozí rozložení a viditelnost; v liště úprav i v Můj profil. */
+export function ResetOverviewButton({ children, className }: { children: ReactNode; className?: string }) {
+  const reset = useResetOverview();
+  return <Button variant="secondary" className={className} onClick={reset}>{children}</Button>;
+}
+
+/** Sticky lišta režimu úprav. `menuLabel` říká, kde jsou Počasí a Akce v kraji vidět. */
+export function EditBar({ menuLabel, onDone }: { menuLabel: string; onDone: () => void }) {
+  const headingId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  // Tlačítko Upravit v režimu úprav není, fokus proto přejde na lištu
+  useEffect(() => heading.current?.focus(), []);
+  return (
+    // Na mobilu top-16 = pod pevnou MobileHeader (56 px + 8 px)
+    <Card as="section" aria-labelledby={headingId} className="sticky top-16 z-(--z-sticky) mx-2 mb-2 flex flex-wrap items-center gap-2 md:top-0 md:mx-4">
+      <div className="min-w-48 flex-1">
+        <h2 id={headingId} ref={heading} tabIndex={-1} className="text-card-title text-(--text-main) outline-none">Upravuješ Přehled</h2>
+        <p className="text-label text-(--text-muted)">Skryj, co nepotřebuješ, a dole to zase vrátíš. Ukládá se hned.</p>
+      </div>
+      <ResetOverviewButton>Obnovit výchozí</ResetOverviewButton>
+      <Button onClick={onDone}>Hotovo</Button>
+      <div className="flex w-full flex-wrap items-center gap-x-4 border-t border-rule-soft pt-1">
+        <span className="text-label text-(--text-muted)">{menuLabel}</span>
+        <OverviewToggles only={["weather", "regionEvents"]} className="flex flex-wrap gap-x-6" />
+      </div>
+    </Card>
+  );
+}
+
+/** Blok v režimu úprav: hlavička s názvem a Skrýt nebo zámkem, obsah jen jako náhled. */
+export function EditableBlock({ id, children }: { id: DashboardBlockId; children: ReactNode }) {
+  const headingId = useId();
+  const update = useUpdateDashboardPrefs();
+  const label = BLOCK_LABELS[id];
+  return (
+    <Card as="section" flush aria-labelledby={headingId} className="p-2">
+      <div className="flex items-center gap-2 pl-2">
+        <h2 id={headingId} className="flex-1 truncate text-card-title text-(--text-main)">{label}</h2>
+        {isFixedBlock(id) ? (
+          <span role="img" aria-label="Vždy vidět, nejde skrýt" title="Vždy vidět, nejde skrýt" className="grid size-(--touch-target-min) place-items-center text-(--text-muted)">
+            <Lock size={20} aria-hidden="true" />
+          </span>
+        ) : (
+          <Button variant="ghost" size="sm" aria-label={`Skrýt blok ${label}`} onClick={() => update.mutate({ [id]: false })}>Skrýt</Button>
+        )}
+      </div>
+      {id === "cabinScene" && <SceneModeChoice className="px-2 pb-2" />}
+      {/* Odkazy a tlačítka uvnitř nereagují, nadpis bloku je už v hlavičce */}
+      <div inert className="empty:hidden [&_h2]:hidden [&_h3]:hidden">{children}</div>
+    </Card>
+  );
+}
+
+/** Vypnuté bloky dole; klepnutí blok zapne a zařadí na konec pravého sloupce. */
+export function HiddenBlocks({ ids, layout }: { ids: DashboardBlockId[]; layout: DashboardLayout }) {
+  const headingId = useId();
   const update = useUpdateDashboardPrefs();
   return (
-    <Card className="flex items-center gap-3">
-      <p className="flex-1 text-body text-(--text-muted)">Přehled je jednodušší. Co chceš vidět, si zapneš v Upravit Přehled.</p>
-      <Button variant="ghost" size="icon" aria-label="Zavřít poznámku" onClick={() => update.mutate({ simplifiedNoteDismissed: true })}>
-        <X size={20} aria-hidden="true" />
-      </Button>
+    <Card as="section" aria-labelledby={headingId} className="mx-2 mt-2 border-2 border-dashed md:mx-4">
+      <h2 id={headingId} className="mb-2 text-card-title text-(--text-main)">Skryté bloky – klepnutím vrátíš</h2>
+      {ids.length === 0 && <p className="text-meta text-(--text-muted)">Zatím tu nejsou žádné skryté bloky.</p>}
+      <div className="flex flex-wrap gap-2">
+        {ids.map((id) => !isFixedBlock(id) && (
+          <Button key={id} variant="secondary" size="sm" onClick={() => update.mutate(showBlockChange(layout, id))}>
+            <Plus aria-hidden="true" />
+            {BLOCK_LABELS[id]}
+          </Button>
+        ))}
+      </div>
     </Card>
   );
 }
