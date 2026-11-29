@@ -53,6 +53,8 @@ router.get("/reservations", protect, requireCabinAllowGuest, async (req: Request
           user: { select: { username: true, color: true, animalIcon: true } },
           participants: { include: { user: { select: { id: true, username: true, color: true, animalIcon: true } } } },
         },
+        // Changeover day: the departing stay is "now", like buildTurnusChain in the calendar (#754)
+        orderBy: [{ dateFrom: "asc" }, { dateTo: "asc" }],
       }),
       prisma.reservation.findFirst({
         where: { cabinId, userId: req.user.userId, dateTo: new Date(todayStr), status: "primary" },

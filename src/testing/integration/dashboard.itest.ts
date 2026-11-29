@@ -140,6 +140,18 @@ describe("dashboard: GET /reservations for cabin A summarises only cabin A", () 
   });
 });
 
+// #754: chata B má dnes střídání. `movedDeparting` dnes končí, `bBlocking` dnes začíná a vznikl dřív,
+// takže bez řazení by ho Postgres mohl vrátit jako aktivní. Pravidlo turnusu: „teď“ je odjíždějící.
+describe("dashboard: GET /reservations on a changeover day", () => {
+  test("the departing stay is active and the arriving one is the next upcoming stay", async () => {
+    const body = await dashboardGet(world.memberB, "reservations");
+    assert.equal(body.activeReservation.id, ids.movedDeparting);
+    assert.equal(body.activeReservation.to, todayIso);
+    assert.equal(body.upcomingReservations[0].id, ids.bBlocking);
+    assert.equal(body.upcomingReservations[0].from, todayIso);
+  });
+});
+
 describe("dashboard: other summaries for cabin A contain nothing from cabin B", () => {
   test("GET /shopping", async () => {
     const body = await dashboardGet(world.memberA, "shopping");

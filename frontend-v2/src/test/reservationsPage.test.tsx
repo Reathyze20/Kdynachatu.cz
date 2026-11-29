@@ -336,4 +336,13 @@ describe('reservations page: turnus chain above the calendar', () => {
 
     expectNodes([expected, 'Další: Eva, příjezd 25. 6.'])
   })
+
+  // #754: ve střídací den pokrývají dnešek dva pevné pobyty; „teď“ je odjíždějící, přijíždějící je „další“.
+  it('on a changeover day the departing stay is "teď" and the arriving one is "další"', async () => {
+    vi.setSystemTime(new Date(2030, 5, 10))
+    renderPage('/reservations', [eva, res('arriving', 'Jana', '10', '12'), res('departing', 'Petr', '07', '10')])
+    await findPanel()
+
+    expectNodes(['Teď: Petr', 'Další: Jana, příjezd 10. 6.', 'Pak: Eva, příjezd 25. 6.'])
+  })
 })
