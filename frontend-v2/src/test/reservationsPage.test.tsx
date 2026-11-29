@@ -229,7 +229,6 @@ describe('reservations page: picking days', () => {
     await findPanel()
 
     await user.click(day(`${ym}-20`))
-    await user.click(day(`${ym}-20`))
     await user.click(day(`${ym}-22`))
 
     const dialog = await screen.findByRole('dialog', { name: 'Vybraný termín' })
