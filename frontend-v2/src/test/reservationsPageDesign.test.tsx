@@ -63,6 +63,16 @@ describe('reservations page per DESIGN.md (#460)', () => {
     expect(within(h1.closest('header') as HTMLElement).getByRole('button', { name: 'Nová rezervace' })).toBeInTheDocument()
   })
 
+  // #209: hlavička stojí přímo na stránce jako u ostatních stránek, ne ve vlastní kartě,
+  // ať měsíční mřížce zůstane výška okna.
+  it.each(['pending', 'ready'] as const)('the header sits directly on the page, not in its own card (%s)', async (state) => {
+    renderPage(state === 'pending' ? 'pending' : [mine])
+    if (state === 'ready') await findPanel()
+
+    const header = screen.getByRole('heading', { level: 1 }).closest('header') as HTMLElement
+    expect(header.parentElement).toBe(screen.getByTestId('reservations-page'))
+  })
+
   it.each([
     ['member', 'Víkend', true],
     ['member', 'Rybaření', false],
