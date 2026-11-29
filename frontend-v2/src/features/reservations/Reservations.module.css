@@ -172,7 +172,7 @@
   border: 1px solid rgba(0, 0, 0, 0.06);
   border-radius: var(--radius-lg);
   overflow: hidden;
-  /* Papír karty, víkendy a dny mimo měsíc o tón tmavší (vnořené pole, #339) */
+  /* Papír karty, dny mimo měsíc o tón tmavší (vnořené pole, #339); víkendy bez tónu, ať se od nich liší (#213) */
   background: rgb(var(--sheet));
   flex: 1;
   display: flex;

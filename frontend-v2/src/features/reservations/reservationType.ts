@@ -9,4 +9,7 @@ export const RESERVATION_TYPE_LABEL: Record<NonNullable<Reservation["status"]>, 
 };
 
 /** Štítek typu: pevná plně, předběžná obrysem, záložní (#209). */
+/** Vzhled pruhu v mřížce a vzorku legendy (#213); pevná rezervace přihlášeného člena přidá `css.calBarOwn`. */
+export const RESERVATION_BAR_CLASS: Record<NonNullable<Reservation["status"]>, string> = { primary: css.calBarFirm, soft: css.calBarSoft, backup: css.calBarBackup };
+
 export const RESERVATION_TYPE_CLASS: Record<NonNullable<Reservation["status"]>, string> = { primary: css.typeFirm, soft: css.typeSoft, backup: css.typeBackup };

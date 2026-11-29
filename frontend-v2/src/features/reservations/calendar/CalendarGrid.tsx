@@ -6,13 +6,14 @@ import type { Reservation, UserAvailability } from "@/api/reservations";
 import { formatLongDate } from "@/lib/format";
 import { MONTH_NAMES } from "@/lib/utils";
 import styles from "../Reservations.module.css";
+import { RESERVATION_BAR_CLASS } from "../reservationType";
 
 const WEEKDAY_LABELS = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"];
 const TOTAL_CELLS = 42;
 const LEGEND = [
-  { label: "pevná", className: styles.calBarFirm },
-  { label: "ty", className: `${styles.calBarFirm} ${styles.calBarOwn}` },
-  { label: "předběžná", className: styles.calBarSoft },
+  { label: "pevná", className: RESERVATION_BAR_CLASS.primary },
+  { label: "ty", className: `${RESERVATION_BAR_CLASS.primary} ${styles.calBarOwn}` },
+  { label: "předběžná", className: RESERVATION_BAR_CLASS.soft },
 ];
 
 function toDateStr(d: Date): string {

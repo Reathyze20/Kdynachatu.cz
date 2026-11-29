@@ -5,10 +5,7 @@ import { isIsoDateInRange } from "@/lib/dateUtils";
 import { formatLongDate } from "@/lib/format";
 import { memberInitial, toMemberColor } from "@/lib/memberPalette";
 import { getAvatarById } from "@/lib/avatars";
-import { RESERVATION_TYPE_LABEL } from "../reservationType";
-
-/** Vzhled pruhu podle typu (#213); pevná rezervace přihlášeného člena je plná („ty“ v legendě). */
-const BAR_TYPE_CLASS = { primary: styles.calBarFirm, soft: styles.calBarSoft, backup: styles.calBarBackup } as const;
+import { RESERVATION_BAR_CLASS, RESERVATION_TYPE_LABEL } from "../reservationType";
 
 // function isMobile() {
 //   return typeof window !== "undefined" && window.innerWidth <= 768;
@@ -143,7 +140,7 @@ export function CalendarCell({
 
                 const barCls = [
                   styles.calBar,
-                  BAR_TYPE_CLASS[status],
+                  RESERVATION_BAR_CLASS[status],
                   isOwn && status === "primary" ? styles.calBarOwn : "",
                   hasOverflowBadge ? styles.calBarWithOverflow : "",
                   isSingleDay ? styles.calBarSingle : "",
@@ -210,7 +207,7 @@ export function CalendarCell({
                 style={{ backgroundColor: toMemberColor(a.userColor) }}
               >
                 {animal ? (
-                  <img src={animal.src} alt="" className={styles.calAvailAnimal} />
+                  <img src={animal.src} alt={a.username} className={styles.calAvailAnimal} />
                 ) : (
                   <span className={styles.calAvailCount}>{memberInitial(a.username)}</span>
                 )}

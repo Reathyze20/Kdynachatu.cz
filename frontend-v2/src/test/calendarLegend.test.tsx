@@ -72,7 +72,7 @@ describe('CalendarGrid: legend and bar types (#213)', () => {
     renderGrid([], [vacation('a-1', 'Eva', 'liska'), vacation('a-2', 'Ota', '🦊')])
 
     const dots = cell('2026-05-20').querySelector('[title="Mají dovolenou: Eva, Ota"]') as HTMLElement
-    expect(dots.querySelector('img')).toHaveAttribute('src', '/avatars/liska.svg')
+    expect(within(dots).getByRole('img', { name: 'Eva' })).toHaveAttribute('src', '/avatars/liska.svg')
     expect(dots).toHaveTextContent('O')
     expect(dots.textContent).not.toContain('🦊')
   })
