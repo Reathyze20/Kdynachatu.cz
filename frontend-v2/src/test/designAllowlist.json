@@ -11,7 +11,7 @@
       "features/gallery/FolderGrid.tsx"
     ],
     "Barva člena a avatara je uložená data (#271), převod hex → rgba a paleta zatím mimo tokeny": [
-      "features/reservations/calendar/CalendarCell.tsx", "lib/avatars.ts", "lib/memberPalette.ts"
+      "lib/avatars.ts", "lib/memberPalette.ts"
     ],
     "Barvy ikon počasí natvrdo v datové vrstvě, přesunout do tokenů": ["api/dashboard.ts"]
   },

@@ -9,6 +9,11 @@ import styles from "../Reservations.module.css";
 
 const WEEKDAY_LABELS = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"];
 const TOTAL_CELLS = 42;
+const LEGEND = [
+  { label: "pevná", className: styles.calBarFirm },
+  { label: "ty", className: `${styles.calBarFirm} ${styles.calBarOwn}` },
+  { label: "předběžná", className: styles.calBarSoft },
+];
 
 function toDateStr(d: Date): string {
   return format(d, "yyyy-MM-dd");
@@ -250,6 +255,16 @@ export function CalendarGrid({
           </div>
         </div>
       </div>
+
+      {/* Legenda pruhů (#213): vzorky nesou stejné třídy jako pruhy v mřížce. */}
+      <ul aria-label="Legenda kalendáře" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-(--text-muted)">
+        {LEGEND.map(({ label, className }) => (
+          <li key={label} className="flex items-center gap-2">
+            <span aria-hidden="true" className={`${styles.legendSwatch} ${className}`} />
+            {label}
+          </li>
+        ))}
+      </ul>
 
       {/* Range hint + action buttons */}
       <div className={styles.panelActions}>

@@ -256,10 +256,6 @@
   font-weight: 700;
 }
 
-.weekend {
-  background-color: rgb(var(--inset));
-}
-
 .otherMonth {
   background-color: rgb(var(--inset));
   cursor: pointer;
@@ -517,10 +513,46 @@
   color: var(--text-main);
 }
 
+/* Typ pruhu (#213): barva = kdo (--bar-color z profilu), vzor = typ, takže jde rozlišit i bez barvy. */
+.calBarFirm {
+  background-color: color-mix(in srgb, var(--bar-color) 30%, rgb(var(--sheet)));
+}
+
+/* Pevná rezervace přihlášeného člena („ty“ v legendě): plná barva člena. */
+.calBarOwn {
+  background-color: var(--bar-color);
+  color: var(--text-on-member) !important;
+}
+
+.calBarOwn .calBarLabel,
+.calBarOwn .calBarInitial {
+  color: var(--text-on-member);
+}
+
+.calBarSoft {
+  background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--bar-color) 35%, rgb(var(--sheet))) 0 4px, rgb(var(--sheet)) 4px 8px);
+  outline: 1px solid var(--bar-color);
+  outline-offset: -1px;
+}
+
 .calBarBackup {
-  opacity: 0.7;
-  border: 1px dashed currentColor;
-  background: transparent !important;
+  background: transparent;
+  outline: 1px dashed var(--bar-color);
+  outline-offset: -1px;
+}
+
+.calBarBackup .calBarLabel,
+.calBarBackup .calBarInitial {
+  color: var(--text-muted);
+}
+
+/* Vzorek v legendě pod mřížkou, nese stejné třídy jako pruh. */
+.legendSwatch {
+  --bar-color: var(--text-muted);
+  display: inline-block;
+  width: 16px;
+  height: 12px;
+  border-radius: var(--radius-sm);
 }
 
 .calBarMore {
@@ -574,6 +606,13 @@
   justify-content: center;
   border: 1px solid rgba(255, 255, 255, 0.72);
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+}
+
+.calAvailAnimal {
+  display: block;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  border-radius: var(--radius-full);
 }
 
 .calAvailCount {
