@@ -362,7 +362,6 @@ describe('reservations page: one month navigation, chain line placement', () => 
     const panel = await findPanel()
 
     expect(screen.getAllByRole('button', { name: 'Předchozí měsíc' })).toHaveLength(1)
-    expect(screen.getAllByRole('button', { name: 'Další měsíc' })).toHaveLength(1)
     expect(panel).not.toContainElement(screen.getByRole('button', { name: 'Další měsíc' }))
     expect(within(panel).getByRole('button', { name: 'Měsíc' })).toBeInTheDocument()
     expect(within(panel).queryByText('Červen 2030')).toBeNull()

@@ -3,8 +3,8 @@
  *
  * Hlavička: PageHeader „Kalendář“ s primární akcí „Nová rezervace“ (jediné h1, #759).
  * Layout (TwoColumnLayout, #209):
- *   Main  — CalendarGrid s jedinou navigací měsíce; pod 1024 px v kartě i řetězec turnusu (#211, #759)
- *   Aside — od 1024 px řetězec turnusu, pod ním ReservationList | ReservationDetail (landmark „Rezervace")
+ *   Main  — CalendarGrid, jediná navigace měsíce; řetězec turnusu (#211) pod 1024 px v kartě, jinak nahoře v Aside (#759)
+ *   Aside — ReservationList | ReservationDetail (landmark „Rezervace")
  */
 import { useState, useEffect, useRef } from "react";
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';

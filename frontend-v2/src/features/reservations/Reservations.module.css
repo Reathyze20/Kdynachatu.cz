@@ -37,7 +37,7 @@
 
 /* ── Calendar Card ─────────────────────────────────────────────────── */
 
-/* Karta má výšku svého obsahu: nestlačí se pod něj (#505) a neroztáhne se do prázdna (#758). */
+/* Karta se nestlačí pod obsah (#505). Na mobilu má výšku obsahu (#758), na desktopu vyplní sloupec a řádky mřížky se roztáhnou (#759). */
 .calendarCard {
   display: flex;
   flex-direction: column;
@@ -147,6 +147,11 @@
   overflow: hidden;
   /* overflow: hidden nuluje minimální výšku – bez toho flexbox mřížku stlačí a uřízne šestý týden (#505) */
   flex-shrink: 0;
+}
+
+@media (min-width: 1024px) {
+  .calendarCard, .calendarGridScroller { flex: 1 0 auto; }
+  .calendarGridScroller { display: flex; flex-direction: column; }
 }
 
 /* ── Stat Badges ───────────────────────────────────────────────────── */
