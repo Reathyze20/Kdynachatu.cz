@@ -58,11 +58,10 @@ function renderApp({ migrate = false } = {}) {
   </MemoryRouter></QueryClientProvider>)
 }
 
-async function openEditSheet() {
+async function openEditMode() {
   fireEvent.click(await screen.findByRole('button', { name: 'Upravit Přehled' }))
-  const sheet = await screen.findByRole('dialog', { name: 'Upravit Přehled' })
-  await waitFor(() => expect(within(sheet).getByRole('switch', { name: 'Počasí' })).toBeEnabled())
-  return sheet
+  const bar = await screen.findByRole('region', { name: 'Upravuješ Přehled' })
+  await waitFor(() => expect(within(bar).getByRole('switch', { name: 'Počasí' })).toBeEnabled())
 }
 const sceneImg = () => screen.findByRole('img', { name: /^Scéna chaty/ })
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50))
@@ -76,17 +75,17 @@ afterEach(() => {
 })
 
 describe('režim Scény chaty u přepínače Scéna chaty (#687)', () => {
-  it('v Upravit Přehled je u zapnutého přepínače volba Animovaná / Statická bez „Skrytá“, u vypnutého žádná', async () => {
+  it('v režimu úprav má blok Scéna chaty volbu Animovaná / Statická bez „Skrytá“, skrytý žádnou (#770)', async () => {
     setApi({ cabinScene: true })
     renderApp()
 
-    const sheet = await openEditSheet()
-    const group = within(sheet).getByRole('group', { name: 'Režim scény' })
+    await openEditMode()
+    const group = within(screen.getByRole('region', { name: 'Scéna chaty' })).getByRole('group', { name: 'Režim scény' })
     expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Animovaná', 'Statická'])
     expect(screen.queryByRole('button', { name: 'Skrytá' })).not.toBeInTheDocument()
 
-    fireEvent.click(within(sheet).getByRole('switch', { name: 'Scéna chaty' }))
-    await waitFor(() => expect(within(sheet).queryByRole('group', { name: 'Režim scény' })).not.toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: 'Skrýt Scéna chaty' }))
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Režim scény' })).not.toBeInTheDocument())
   })
 })
 
@@ -114,7 +113,8 @@ describe('přenos volby ze zařízení na server (#687)', () => {
     await waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).toBeNull())
     await settle()
     expect(apiClient.patch).toHaveBeenCalledTimes(1)
-    expect(within(await openEditSheet()).getByRole('switch', { name: 'Scéna chaty' })).not.toBeChecked()
+    await openEditMode()
+    expect(within(screen.getByRole('region', { name: 'Skryté bloky – klepnutím vrátíš' })).getByRole('button', { name: 'Scéna chaty' })).toBeInTheDocument()
   })
 
   it('když server režim už má, platí server: nic se neodešle a volba ze zařízení zmizí', async () => {

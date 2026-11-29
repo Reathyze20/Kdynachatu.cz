@@ -1,4 +1,5 @@
-import { useState, useEffect, Fragment, type ReactNode } from "react";
+import { useState, useEffect, useRef, Fragment, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useAuth } from "@/context/AuthContext";
 import { useQuery } from "@tanstack/react-query";
@@ -8,7 +9,7 @@ import type { CabinSettings, DashboardActivationData, DashboardReservationsData,
 import { DashboardActivationSchema, DashboardReservationsSchema, DashboardShoppingSchema, DashboardNotesSchema } from "@/api/schemas";
 import { ActiveReservation, SinceLastCard } from "./ActiveReservation";
 import { CabinScene } from "./CabinScene";
-import { effectiveLayout, overviewBlocks, useDashboardPrefs } from "./overviewBlocks";
+import { effectiveLayout, effectiveToggles, isFixedBlock, overviewBlocks, useDashboardPrefs } from "./overviewBlocks";
 import type { DashboardBlockId } from "@/api/auth";
 import { useSceneMode } from "./sceneMode";
 import { AdminActivationChecklist } from "./AdminActivationChecklist";
@@ -19,7 +20,7 @@ import { AttentionCard } from "./AttentionCard";
 import { LaterAndFreeCard } from "./LaterAndFreeCard";
 import { buildAttention } from "./attention";
 import { NoteSheet } from "./NoteSheet";
-import { EditOverview, SimplifiedNote } from "./EditOverview";
+import { EditableBlock, EditBar, EditOverviewButton, HiddenBlocks } from "./EditOverview";
 import { ArrivalCard } from "./ArrivalCard";
 import { useArrival } from "./useArrival";
 import { useMediaQuery, WIDE_DESKTOP_QUERY } from "@/hooks/useMediaQuery";
@@ -136,6 +137,9 @@ export function DashboardPage() {
   const [pinnedNoteAuthor, setPinnedNoteAuthor] = useState<string | null>(null);
   const [pinnedNoteUpdatedAt, setPinnedNoteUpdatedAt] = useState<string | null>(null);
   const [noteSheetOpen, setNoteSheetOpen] = useState(false);
+  // Režim úprav Přehledu (#770)
+  const [editing, setEditing] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
   const updateNote = (newNote: string | null, author?: string | null, updatedAt?: string | null) => {
     setPinnedNote(newNote);
     setPinnedNoteAuthor(author ?? null);
@@ -226,8 +230,6 @@ export function DashboardPage() {
     hasStayForecast: !!stayPick,
     hasSinceLast: !!reservationsData && !!lastStay && !someoneAtCabin(reservationsData, user?.username, getLocalTodayIso()) && !arrival,
   });
-  // Jednorázová poznámka o jednodušším Přehledu (#686), dokud ji uživatel nezavře; host personalizaci nemá
-  const showSimplifiedNote = !isGuest && prefs !== undefined && !prefs?.simplifiedNoteDismissed;
   // Na desktopu je dnešek chaty v levém menu a hlavička jen pro čtečky (#338)
   const isDesktop = useMediaQuery(WIDE_DESKTOP_QUERY);
   const tray = useTrayNudges(reservationsQuery.data, shoppingQuery.data);
@@ -321,10 +323,15 @@ export function DashboardPage() {
       </div>
     ),
   };
-  const renderColumn = (ids: DashboardBlockId[]) => ids.map((id) => <Fragment key={id}>{blockNodes[id]}</Fragment>);
+  // V režimu úprav jsou vidět i prázdné zapnuté bloky (jen náhled), vypnuté leží dole mezi skrytými (#770)
+  const toggles = effectiveToggles(prefs);
+  const shownWhileEditing = (id: DashboardBlockId) => isFixedBlock(id) || toggles[id];
+  const renderColumn = (ids: DashboardBlockId[]) => editing
+    ? ids.filter(shownWhileEditing).map((id) => <EditableBlock key={id} id={id}>{blockNodes[id]}</EditableBlock>)
+    : ids.map((id) => <Fragment key={id}>{blockNodes[id]}</Fragment>);
 
-  // Upravit Přehled (#686, v hlavičce od #765): přepínače bloků a Napsat vzkaz; host personalizaci nemá
-  const editOverview = isGuest ? null : <EditOverview onWriteNote={() => setNoteSheetOpen(true)} />;
+  // Upravit (#770, v hlavičce od #765) zapne režim úprav; host personalizaci nemá
+  const editOverview = isGuest || editing ? null : <EditOverviewButton ref={editButton} onClick={() => setEditing(true)} />;
   const srTitle = <h1 className="sr-only">{cabinQuery.data?.name ?? "Přehled"}</h1>;
   // PageHeader neumí titulek jen pro čtečky (desktop, DESIGN.md §7), proto vlastní řádek hlavičky
   let pageHeader: ReactNode = <CabinToday variant="card" weather={blocks.weather} events={blocks.regionEvents} action={editOverview} />;
@@ -342,7 +349,6 @@ export function DashboardPage() {
       {/* Dnešek chaty (#338): na desktopu v hlavičce levého menu, jinak kompaktní karta nahoře.
           Hlavička stránky nese vpravo „Upravit Přehled“ (#765), na desktopu bez viditelného titulku. */}
       {pageHeader}
-      {showSimplifiedNote && <SimplifiedNote />}
 
       {/* Winter banner */}
       {isWinterized && (
@@ -400,7 +406,7 @@ export function DashboardPage() {
   );
 
   // Pravý sloupec rozložení (#769); pod 1024 px ho TwoColumnLayout složí pod levý. Bez viditelného bloku se nevykreslí.
-  const aside = layout.right.some((id) => !!blockNodes[id]) && (
+  const aside = layout.right.some((id) => (editing ? shownWhileEditing(id) : !!blockNodes[id])) && (
     <div className="dashboard-aside" data-testid="dashboard-aside">
       {renderColumn(layout.right)}
     </div>
@@ -408,7 +414,10 @@ export function DashboardPage() {
 
   return (
     <div className="dashboard-frame">
+      {/* Hotovo jen ukončí režim úprav, fokus se vrátí na Upravit */}
+      {editing && <EditBar menuLabel={isDesktop ? "V levém menu:" : "V hlavičce Přehledu:"} onDone={() => { flushSync(() => setEditing(false)); editButton.current?.focus(); }} />}
       <TwoColumnLayout aside={aside} asideLabel="Kontext chaty">{mainColumn}</TwoColumnLayout>
+      {editing && <HiddenBlocks ids={[...layout.left, ...layout.right].filter((id) => !shownWhileEditing(id))} layout={layout} />}
       {/* Výzva k instalaci jednou po 3. návštěvě, na konci stránky (#277) */}
       <InstallCard />
       {noteSheetOpen && <NoteSheet note={{ pinnedHandoverNote: pinnedNote, handoverNoteAuthor: pinnedNoteAuthor, handoverNoteUpdatedAt: pinnedNoteUpdatedAt }} onClose={() => setNoteSheetOpen(false)} onSaved={updateNote} />}

@@ -113,7 +113,7 @@ export const authApi = {
     return data
   },
   /** Uloží změnu preferencí Přehledu; server ji sloučí s uloženými (#681). */
-  updateDashboardPrefs: async (dashboardPrefs: DashboardPrefs): Promise<UpdateProfileResponse> => {
+  updateDashboardPrefs: async (dashboardPrefs: DashboardPrefs | null): Promise<UpdateProfileResponse> => {
     const body: UpdateProfileRequest = { dashboardPrefs }
     const { data } = await apiClient.patch<UpdateProfileResponse>('/users/me', body)
     return data
