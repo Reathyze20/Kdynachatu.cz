@@ -5,7 +5,7 @@
 import axios from 'axios'
 import { showToast } from '@/lib/toast'
 import { rememberApiCorrelation } from '@/lib/observability'
-import { enqueueMutation, flushQueue, getQueueLength, isQueueableRequest } from '@/lib/offlineQueue'
+import { enqueueMutation, flushQueue, getQueueLength, isOfflineToastSuppressed, isQueueableRequest } from '@/lib/offlineQueue'
 import { markDataReceived } from '@/lib/dataFreshness'
 import { getActiveCabinId } from '@/lib/authStorage'
 
@@ -126,22 +126,26 @@ apiClient.interceptors.response.use(
   (error) => {
     // Network/SSL errors — no response at all
     if (!error.response && (error.code === 'ERR_NETWORK' || error.message?.includes('Network Error'))) {
+      // Hromadná akce ohlásí zařazení i plnou frontu jedním souhrnem sama (#735)
+      const quiet = isOfflineToastSuppressed(error.config?.url)
       // Mutace bez připojení → uložit do offline fronty, odešle se po reconnectu
       if (isQueueableRequest(error.config) && enqueueMutation(error.config)) {
         ;(error as CorrelatableError & { queuedOffline?: boolean }).queuedOffline = true
-        showToast(
-          {
-            title: 'Uloženo do fronty',
-            detail: 'Jsi offline — změna se odešle automaticky po obnovení připojení.',
-          },
-          'info',
-        )
+        if (!quiet) {
+          showToast(
+            {
+              title: 'Uloženo do fronty',
+              detail: 'Jsi offline — změna se odešle automaticky po obnovení připojení.',
+            },
+            'info',
+          )
+        }
         return Promise.reject(error)
       }
 
       const now = Date.now()
       // Throttle: show toast max once per 10 seconds to avoid spam
-      if (now - lastNetworkErrorToast > 10_000) {
+      if (!quiet && now - lastNetworkErrorToast > 10_000) {
         lastNetworkErrorToast = now
         showToast('Chyba připojení k serveru. Zkontroluj internet.', 'error')
       }

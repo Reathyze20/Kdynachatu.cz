@@ -182,6 +182,24 @@ export function isQueuedOffline(err: unknown): boolean {
   return typeof err === 'object' && err !== null && (err as { queuedOffline?: boolean }).queuedOffline === true
 }
 
+/** URL requestů, u kterých výsledek bez připojení ohlásí volající sám (hromadné akce, #735) */
+const quietUrls = new Set<string>()
+
+/** Pošle request na `url`; bez připojení k němu interceptor nedá toast, volající ohlásí souhrn sám (#735). */
+export async function withoutOfflineToast<T>(url: string, send: () => Promise<T>): Promise<T> {
+  quietUrls.add(url)
+  try {
+    return await send()
+  } finally {
+    quietUrls.delete(url)
+  }
+}
+
+/** Ohlásí výsledek requestu bez připojení volající místo interceptoru? */
+export function isOfflineToastSuppressed(url: string | undefined): boolean {
+  return url !== undefined && quietUrls.has(url)
+}
+
 /** Rozhodne, jestli daný request patří do offline fronty. */
 export function isQueueableRequest(config: InternalAxiosRequestConfig | undefined): boolean {
   if (!config?.method || !config.url) return false

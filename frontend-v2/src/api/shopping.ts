@@ -2,6 +2,7 @@
  * api/shopping.ts — Types + API functions for Shopping & Inventory modules
  */
 import apiClient from './client'
+import { withoutOfflineToast } from '@/lib/offlineQueue'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -116,8 +117,12 @@ export const inventoryApi = {
   toggleEssential: (id: string): Promise<InventoryItem> =>
     apiClient.patch<InventoryItem>(`/inventory/${id}/toggle-essential`).then(r => r.data),
 
-  addToCart: (id: string, payload: { listId: string } | { newListName: string }): Promise<unknown> =>
-    apiClient.post(`/inventory/${id}/add-to-cart`, payload).then(r => r.data),
+  /** `quiet`: bez připojení bez toastu z interceptoru, výsledek ohlásí volající souhrnem (hromadné přidání, #735) */
+  addToCart: (id: string, payload: { listId: string } | { newListName: string }, { quiet = false } = {}): Promise<unknown> => {
+    const url = `/inventory/${id}/add-to-cart`
+    const send = () => apiClient.post(url, payload).then(r => r.data)
+    return quiet ? withoutOfflineToast(url, send) : send()
+  },
 
   /** „Zpět“ po slibu (#511): vrátí zásobě stav, který měla před slibem */
   setStatus: (id: string, status: InventoryItem['status']): Promise<InventoryItem> =>
