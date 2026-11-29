@@ -229,10 +229,45 @@ describe('reservations page: picking days', () => {
     await findPanel()
 
     await user.click(day(`${ym}-20`))
-    await user.click(day(`${ym}-20`))
     await user.click(day(`${ym}-22`))
 
     const dialog = await screen.findByRole('dialog', { name: 'Vybraný termín' })
     expect(within(dialog).getByText('20.–22. 6. · 2 noci')).toBeInTheDocument()
+  })
+})
+
+// #210: rozsah jedním výběrem – klepnutí na příjezd, klepnutí na odjezd, volba, předvyplněný formulář.
+describe('reservations page: picking a stay range', () => {
+  const day = (date: string) => document.querySelector(`[data-date="${date}"]`) as HTMLElement
+
+  it('one tap sets the arrival and shows the day; a later day opens the choice and prefills the booking form', async () => {
+    const user = renderPage()
+    const panel = await findPanel()
+
+    await user.click(day(`${ym}-11`))
+
+    expect(screen.getByTestId('calendar-selection-chip')).toHaveTextContent('Příjezd: 11. června')
+    expect(within(panel).getByTestId('reservation-list-item')).toBeInTheDocument()
+
+    await user.click(day(`${ym}-14`))
+    const choice = await screen.findByRole('dialog', { name: 'Vybraný termín' })
+    await user.click(within(choice).getByRole('button', { name: /Rezervovat chatu/ }))
+
+    const form = await screen.findByRole('dialog', { name: 'Nová rezervace' })
+    expect(within(form).getByLabelText('Příjezd')).toHaveValue(`${ym}-11`)
+    expect(within(form).getByLabelText('Odjezd')).toHaveValue(`${ym}-14`)
+  })
+
+  it('Escape and the chip cross cancel the picked arrival', async () => {
+    const user = renderPage()
+    await findPanel()
+
+    await user.click(day(`${ym}-20`))
+    await user.keyboard('{Escape}')
+    expect(screen.queryByTestId('calendar-selection-chip')).toBeNull()
+
+    await user.click(day(`${ym}-20`))
+    await user.click(screen.getByRole('button', { name: 'Zrušit výběr' }))
+    expect(screen.queryByTestId('calendar-selection-chip')).toBeNull()
   })
 })

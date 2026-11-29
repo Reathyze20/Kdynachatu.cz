@@ -145,10 +145,16 @@ export function ReservationsPage() {
     setSearchParams({}, { replace: true });
   }, [searchParams, setSearchParams, data, isWideDesktop]);
 
+  // Zrušení výběru (stejný den, křížek, Escape) zruší i den příjezdu v panelu (#210).
+  const cancelRange = () => {
+    cal.clearRange();
+    setSelectedDay(null);
+  };
+
   // Escape → clear calendar range selection
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") cal.clearRange();
+      if (e.key === "Escape" && cal.rangeStart) { cal.clearRange(); setSelectedDay(null); }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
@@ -331,7 +337,7 @@ export function ReservationsPage() {
             onGoToNext={cal.goToNext}
             onRangeComplete={handleRangeComplete}
             onShowMonthList={handleAvailabilityClick}
-            onRangeClear={cal.clearRange}
+            onRangeClear={cancelRange}
             onRangeStartSet={cal.setRangeStart}
             onShowDetail={showDetail}
             onDaySelect={handleDaySelect}

@@ -2,6 +2,7 @@
 import type { Reservation, UserAvailability } from "@/api/reservations";
 import styles from "../Reservations.module.css";
 import { isIsoDateInRange } from "@/lib/dateUtils";
+import { formatLongDate } from "@/lib/format";
 import { memberInitial, toMemberColor } from "@/lib/memberPalette";
 
 // ─── Helpers ─────────────────────────────────────────────────────────
@@ -34,6 +35,8 @@ interface CalendarCellProps {
   rangeHoverDate: string | null;
   onCellClick: (dateStr: string, isOtherMonth: boolean) => void;
   onHover: (dateStr: string) => void;
+  onDragStart: (e: React.PointerEvent<HTMLElement>, dateStr: string, isOtherMonth: boolean) => void;
+  onDragEnd: (dateStr: string) => void;
   onShowDetail: (r: Reservation) => void;
   onShowMonthList: () => void;
   onDaySelect: (dateStr: string) => void;
@@ -53,6 +56,8 @@ export function CalendarCell({
   rangeHoverDate,
   onCellClick,
   onHover,
+  onDragStart,
+  onDragEnd,
   onShowDetail,
   onShowMonthList: _onShowMonthList,
   onDaySelect,
@@ -100,18 +105,28 @@ export function CalendarCell({
   // ── Availability dots ─────────────────────────────────────────────
   const availForDay = availabilities.filter((a) => isIsoDateInRange(dateStr, a.startDate, a.endDate));
 
-  // isMobile reserved for responsive adjustments
+  // Přístupný název dne pro čtečku: datum a obsazenost (#210).
+  const occupancy = forDay.length > 0 ? `obsazeno: ${forDay.map((r) => r.username).join(", ")}` : "volno";
 
   return (
     <div
       className={cls}
       data-date={dateStr}
+      data-range={isRangeStart ? "start" : isInRange ? "in" : isRangeEnd ? "end" : undefined}
       onClick={() => { onCellClick(dateStr, isOtherMonth); }}
       onMouseEnter={() => { if (!isPast && rangeStart) onHover(dateStr); }}
+      onPointerDown={(e) => onDragStart(e, dateStr, isOtherMonth)}
+      onPointerUp={() => onDragEnd(dateStr)}
     >
-      <div className={`${styles.dayNum} ${isOtherMonth ? styles.otherMonthDayNum : ""} ${isPast ? styles.pastDateDayNum : ""}`}>
+      {/* Tlačítko nese fokus, Enter a mezerník; jeho click probublá do buňky jako klepnutí. */}
+      <button
+        type="button"
+        className={`${styles.dayNum} ${styles.dayButton} ${isOtherMonth ? styles.otherMonthDayNum : ""} ${isPast ? styles.pastDateDayNum : ""}`}
+        aria-label={`${formatLongDate(dateStr, { weekday: true })}, ${occupancy}`}
+        aria-disabled={isPast || undefined}
+      >
         {date.getDate()}
-      </div>
+      </button>
 
       <div className={styles.calDayBody}>
         {/* Reservation bars */}

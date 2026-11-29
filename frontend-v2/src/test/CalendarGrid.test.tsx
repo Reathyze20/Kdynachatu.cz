@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { CalendarGrid } from '@/features/reservations/calendar/CalendarGrid'
 import type { Reservation, UserAvailability } from '@/api/reservations'
 
@@ -41,24 +42,26 @@ describe('CalendarGrid', () => {
     vi.restoreAllMocks()
   })
 
-  it('uses the first tap to select a day before starting a range', () => {
+  // #210 (návrh #4, díl 4 = A): jedno klepnutí nastaví příjezd, mezikrok „vybraný den" zmizel.
+  it('the first tap on a future day sets the arrival and shows that day in the panel', () => {
     const props = createProps()
     const { container } = render(<CalendarGrid {...props} />)
 
     clickDay(container, '2026-05-12')
 
+    expect(props.onRangeStartSet).toHaveBeenCalledWith('2026-05-12')
     expect(props.onDaySelect).toHaveBeenCalledWith('2026-05-12')
-    expect(props.onRangeStartSet).not.toHaveBeenCalled()
   })
 
-  it('starts a range when the selected day is tapped again', () => {
-    const props = createProps({ selectedDay: '2026-05-12' })
+  it('tapping the arrival day again cancels the selection', () => {
+    const props = createProps({ rangeStart: '2026-05-12', selectedDay: '2026-05-12' })
     const { container } = render(<CalendarGrid {...props} />)
 
     clickDay(container, '2026-05-12')
 
-    expect(props.onRangeStartSet).toHaveBeenCalledWith('2026-05-12')
-    expect(props.onDaySelect).not.toHaveBeenCalled()
+    expect(props.onRangeClear).toHaveBeenCalledTimes(1)
+    expect(props.onRangeStartSet).not.toHaveBeenCalled()
+    expect(props.onRangeComplete).not.toHaveBeenCalled()
   })
 
   it('completes the range when a later day is tapped', () => {
@@ -92,5 +95,100 @@ describe('CalendarGrid', () => {
 
     expect(props.onGoToPrev).toHaveBeenCalledTimes(1)
     expect(props.onGoToNext).toHaveBeenCalledTimes(1)
+  })
+})
+
+// #210: tah myší nebo perem, klávesnice a pruh / „+N" bez výběru.
+describe('CalendarGrid: drag, keyboard, bars', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-04-01T09:00:00'))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const setup = () => userEvent.setup()
+  const cell = (date: string) => document.querySelector(`[data-date="${date}"]`) as HTMLElement
+  const drag = (key: 'MouseLeft' | 'TouchA', from: string, ...over: string[]) => [
+    { keys: `[${key}>]`, target: cell(from) },
+    ...over.map((date) => ({ pointerName: key === 'TouchA' ? key : undefined, target: cell(date) })),
+  ]
+
+  it('a mouse drag from A to a later day B completes A–B and previews the range while dragging', async () => {
+    const props = createProps()
+    render(<CalendarGrid {...props} />)
+    const user = setup()
+
+    await user.pointer(drag('MouseLeft', '2026-05-12', '2026-05-13', '2026-05-15'))
+
+    expect(cell('2026-05-12')).toHaveAttribute('data-range', 'start')
+    expect(cell('2026-05-14')).toHaveAttribute('data-range', 'in')
+    expect(cell('2026-05-15')).toHaveAttribute('data-range', 'end')
+    expect(props.onRangeComplete).not.toHaveBeenCalled()
+
+    await user.pointer({ keys: '[/MouseLeft]', target: cell('2026-05-15') })
+
+    expect(props.onRangeComplete).toHaveBeenCalledWith('2026-05-12', '2026-05-15')
+    expect(props.onRangeStartSet).not.toHaveBeenCalled()
+    expect(cell('2026-05-14')).not.toHaveAttribute('data-range')
+  })
+
+  it('a mouse release on the pressed day acts as a tap', async () => {
+    const props = createProps()
+    render(<CalendarGrid {...props} />)
+
+    await setup().pointer([...drag('MouseLeft', '2026-05-12'), { keys: '[/MouseLeft]' }])
+
+    expect(props.onRangeStartSet).toHaveBeenCalledWith('2026-05-12')
+    expect(props.onRangeComplete).not.toHaveBeenCalled()
+  })
+
+  it('a touch drag completes nothing', async () => {
+    const props = createProps()
+    render(<CalendarGrid {...props} />)
+
+    const user = setup()
+
+    await user.pointer(drag('TouchA', '2026-05-12', '2026-05-15'))
+    expect(cell('2026-05-12')).not.toHaveAttribute('data-range')
+    await user.pointer({ keys: '[/TouchA]', target: cell('2026-05-15') })
+
+    expect(props.onRangeComplete).not.toHaveBeenCalled()
+  })
+
+  it('a day has an accessible name with the date and occupancy and works with Enter and Space', async () => {
+    const stay = { id: 'r-1', userId: 'u-2', username: 'Petr', from: '2026-05-14', to: '2026-05-16', purpose: 'Víkend' } as Reservation
+    const props = createProps({ reservations: [stay] })
+    render(<CalendarGrid {...props} />)
+    const user = setup()
+
+    expect(screen.getByRole('button', { name: 'čtvrtek 14. května, obsazeno: Petr' })).toBeInTheDocument()
+    screen.getByRole('button', { name: 'úterý 12. května, volno' }).focus()
+    await user.keyboard('{Enter}')
+    expect(props.onRangeStartSet).toHaveBeenCalledWith('2026-05-12')
+
+    screen.getByRole('button', { name: 'pátek 22. května, volno' }).focus()
+    await user.keyboard(' ')
+    expect(props.onRangeStartSet).toHaveBeenLastCalledWith('2026-05-22')
+  })
+
+  it('a bar opens the detail and "+N" filters the day; neither starts a selection', async () => {
+    const stays = [
+      { id: 'r-1', userId: 'u-2', username: 'Petr', from: '2026-05-14', to: '2026-05-14', purpose: 'Víkend' },
+      { id: 'r-2', userId: 'u-3', username: 'Eva', from: '2026-05-14', to: '2026-05-14', purpose: 'Ryby' },
+    ] as Reservation[]
+    const props = createProps({ reservations: stays })
+    render(<CalendarGrid {...props} />)
+    const user = setup()
+
+    await user.click(screen.getByTitle('Petr (Víkend)'))
+    await user.click(screen.getByRole('button', { name: '+1' }))
+
+    expect(props.onShowDetail).toHaveBeenCalledWith(stays[0])
+    expect(props.onDaySelect).toHaveBeenCalledWith('2026-05-14')
+    expect(props.onRangeStartSet).not.toHaveBeenCalled()
+    expect(props.onRangeComplete).not.toHaveBeenCalled()
   })
 })
