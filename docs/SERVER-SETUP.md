@@ -357,25 +357,25 @@ server {
     client_max_body_size 60M;
 
     location = /sw.js {
-        proxy_pass http://localhost:3000;
+        proxy_pass http://127.0.0.1:3000;
         proxy_set_header Host $host;
         add_header Cache-Control "no-cache, no-store, must-revalidate";
     }
 
     location = /index.html {
-        proxy_pass http://localhost:3000;
+        proxy_pass http://127.0.0.1:3000;
         proxy_set_header Host $host;
         add_header Cache-Control "no-cache, no-store, must-revalidate";
     }
 
     location = /manifest.webmanifest {
-        proxy_pass http://localhost:3000;
+        proxy_pass http://127.0.0.1:3000;
         proxy_set_header Host $host;
         add_header Cache-Control "no-cache, no-store, must-revalidate";
     }
 
     location / {
-        proxy_pass http://localhost:3000;
+        proxy_pass http://127.0.0.1:3000;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
@@ -386,6 +386,8 @@ server {
     }
 }
 ```
+
+Upstream piš jako `127.0.0.1`, ne `localhost`. Nginx překládá jméno upstreamu při startu a když se překlad nepovede, nenastartuje. Tak se to stalo 2026-12-04: unattended-upgrade aktualizoval OpenSSL, needrestart restartoval Nginx, ten skončil na `host not found in upstream "localhost"` a web byl ~3,5 dne nedostupný (#780).
 
 Požadavky na holou IP nebo cizí hostname nemají dostat appku (data by byla vidět přes IP ještě před DNS a HTTPS). `sudo nano /etc/nginx/sites-available/default-deny`:
 
