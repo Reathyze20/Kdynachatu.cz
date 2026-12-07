@@ -48,6 +48,11 @@ describe('toast (#526)', () => {
     render(<Toast />)
     expect(screen.getByTestId('toast-container').className).toContain('--testing-card-clearance')
   })
+
+  it('drží se na desktopu nad plovoucím tlačítkem Upravit Přehled (#777)', () => {
+    render(<Toast />)
+    expect(screen.getByTestId('toast-container').className).toContain('md:bottom-[max(20px,var(--testing-card-clearance,0px),var(--overview-edit-clearance,0px))]')
+  })
 })
 
 describe('karta instalace (#526)', () => {

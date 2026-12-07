@@ -1,10 +1,11 @@
 /**
  * EditOverview — režim úprav přímo na Přehledu (#770, spec #768, mock docs/design/12-upravit-prehled.html).
- * „Upravit“ v hlavičce Přehledu (#765) ho zapne: na desktopu ikona a „Upravit“, na mobilu jen ikona s cílem 48 px.
+ * „Upravit“ ho zapne: pod 1024 px v hlavičce Přehledu (#765, od md ikona a text, na mobilu jen ikona s cílem 48 px),
+ * od 1024 px plovoucí vpravo dole (#777).
  * Lišta nahoře, hlavička bloku s úchytem, šipkami ↑ ↓ (#771, stav v useOverviewMove) a Skrýt (nebo zámkem), skryté bloky
  * dole; každá změna se ukládá hned. Host režim nemá (rozhoduje DashboardPage).
  */
-import { useEffect, useId, useRef, type ReactNode, type Ref } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { DndContext, DragOverlay, useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -33,6 +34,29 @@ export function EditOverviewButton({ onClick, ref }: { onClick: () => void; ref?
       <SlidersHorizontal aria-hidden="true" />
       <span className="max-md:hidden">Upravit</span>
     </Button>
+  );
+}
+
+/**
+ * „Upravit“ od 1024 px (#777): plovoucí vpravo dole mimo tok stránky, s pozadím karty a stínem nad fotkou.
+ * Toasty (Toast.tsx) se nad něj zvednou přes `--overview-edit-clearance`, jako dřív nad kartu „Co vyzkoušet“.
+ */
+export function FloatingEditOverviewButton({ onClick, ref }: { onClick: () => void; ref?: Ref<HTMLButtonElement> }) {
+  const wrapper = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const top = wrapper.current?.getBoundingClientRect().top ?? window.innerHeight;
+    root.style.setProperty("--overview-edit-clearance", `${Math.ceil(window.innerHeight - top + 8)}px`);
+    return () => { root.style.removeProperty("--overview-edit-clearance"); };
+  }, []);
+  return createPortal(
+    <div ref={wrapper} className="fixed right-6 bottom-6 z-(--z-header)">
+      <Button ref={ref} variant="secondary" aria-label="Upravit Přehled" className="rounded-full bg-sheet shadow-lift" onClick={onClick}>
+        <SlidersHorizontal aria-hidden="true" />
+        Upravit
+      </Button>
+    </div>,
+    document.body,
   );
 }
 
