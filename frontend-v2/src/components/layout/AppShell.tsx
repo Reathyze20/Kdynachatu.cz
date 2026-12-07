@@ -34,6 +34,9 @@ const pageTransition = {
 
 const ROUTE_SKELETON_OVERLAY_MS = 140
 
+// Karta „Co vyzkoušet“ je zatím skrytá (#777). Vrátíš ji přepnutím na true; kód, testy i zpětná vazba zůstávají.
+const SHOW_TESTING_CHECKLIST = false
+
 export function AppShell() {
   const { user, isGuest } = useAuth()
   const location = useLocation()
@@ -133,8 +136,8 @@ export function AppShell() {
         <div className="spinner"></div>
       </div>
 
-      {/* Jen na stagingu: plovoucí karta „Co vyzkoušet“ mimo tok stránky (#399) */}
-      <TestingChecklist />
+      {/* Jen na stagingu: plovoucí karta „Co vyzkoušet“ mimo tok stránky (#399), zatím skrytá (#777) */}
+      {SHOW_TESTING_CHECKLIST && <TestingChecklist />}
     </div>
   )
 }

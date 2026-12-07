@@ -20,7 +20,7 @@ import { AttentionCard } from "./AttentionCard";
 import { LaterAndFreeCard } from "./LaterAndFreeCard";
 import { buildAttention } from "./attention";
 import { NoteSheet } from "./NoteSheet";
-import { EditableBlock, EditBar, EditColumn, EditOverviewButton, HiddenBlocks, OverviewDnd } from "./EditOverview";
+import { EditableBlock, EditBar, EditColumn, EditOverviewButton, FloatingEditOverviewButton, HiddenBlocks, OverviewDnd } from "./EditOverview";
 import { useOverviewMove } from "./useOverviewMove";
 import type { Column } from "./overviewMove";
 import { ArrivalCard } from "./ArrivalCard";
@@ -341,24 +341,18 @@ export function DashboardPage() {
     );
   };
 
-  // Upravit (#770, v hlavičce od #765) zapne režim úprav; host personalizaci nemá
-  const editOverview = isGuest || editing ? null : <EditOverviewButton ref={editButton} onClick={() => setEditing(true)} />;
-  const srTitle = <h1 className="sr-only">{cabinQuery.data?.name ?? "Přehled"}</h1>;
-  // PageHeader neumí titulek jen pro čtečky (desktop, DESIGN.md §7), proto vlastní řádek hlavičky
-  let pageHeader: ReactNode = <CabinToday variant="card" weather={blocks.weather} events={blocks.regionEvents} action={editOverview} />;
-  if (isDesktop) {
-    pageHeader = editOverview ? (
-      <header className="flex items-center justify-end">
-        {srTitle}
-        {editOverview}
-      </header>
-    ) : srTitle;
-  }
+  // Upravit (#770) zapne režim úprav; host personalizaci nemá. Pod 1024 px v kartě CabinToday (#765),
+  // od 1024 px plovoucí vpravo dole (#777). V režimu úprav ho nahradí Hotovo v liště.
+  const canEdit = !isGuest && !editing;
+  const openEdit = () => setEditing(true);
+  const pageHeader: ReactNode = isDesktop
+    ? <h1 className="sr-only">{cabinQuery.data?.name ?? "Přehled"}</h1>
+    : <CabinToday variant="card" weather={blocks.weather} events={blocks.regionEvents} action={canEdit && <EditOverviewButton ref={editButton} onClick={openEdit} />} />;
 
   const mainColumn = (
     <div className="dashboard nordic-dashboard" data-testid="dashboard-page">
-      {/* Dnešek chaty (#338): na desktopu v hlavičce levého menu, jinak kompaktní karta nahoře.
-          Hlavička stránky nese vpravo „Upravit Přehled“ (#765), na desktopu bez viditelného titulku. */}
+      {/* Dnešek chaty (#338): na desktopu v hlavičce levého menu a titulek jen pro čtečky, jinak kompaktní
+          karta nahoře s „Upravit Přehled“ vpravo (#765). */}
       {pageHeader}
 
       {/* Winter banner */}
@@ -431,6 +425,7 @@ export function DashboardPage() {
       {editing && <EditBar menuLabel={isDesktop ? "V levém menu:" : "V hlavičce Přehledu:"} onDone={() => { flushSync(() => setEditing(false)); editButton.current?.focus(); }} />}
       {editing ? <OverviewDnd move={move}>{columns}</OverviewDnd> : columns}
       {editing && <HiddenBlocks ids={[...layout.left, ...layout.right].filter((id) => !shownWhileEditing(id))} layout={layout} />}
+      {isDesktop && canEdit && <FloatingEditOverviewButton ref={editButton} onClick={openEdit} />}
       {/* Výzva k instalaci jednou po 3. návštěvě, na konci stránky (#277) */}
       <InstallCard />
       {noteSheetOpen && <NoteSheet note={{ pinnedHandoverNote: pinnedNote, handoverNoteAuthor: pinnedNoteAuthor, handoverNoteUpdatedAt: pinnedNoteUpdatedAt }} onClose={() => setNoteSheetOpen(false)} onSaved={updateNote} />}

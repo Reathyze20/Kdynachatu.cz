@@ -195,21 +195,33 @@ describe('Upravit Přehled v hlavičce stránky (#765)', () => {
     expect(await screen.findByRole('region', { name: 'Upravuješ Přehled' })).toHaveTextContent('V hlavičce Přehledu:')
   })
 
-  it('na desktopu je tlačítko „Upravit“ v hlavičce stránky nad bloky a zapne režim úprav', async () => {
+  it('na desktopu je „Upravit“ plovoucí vpravo dole mimo bloky, v režimu úprav zmizí a po Hotovo dostane fokus (#777)', async () => {
     onDesktop()
     setApi(null)
     renderOverview()
+    const clearance = () => document.documentElement.style.getPropertyValue('--overview-edit-clearance')
 
-    const heading = await screen.findByRole('heading', { level: 1, name: 'Chata U Lesa' })
-    const header = heading.closest('header')
-    expect(header).not.toBeNull()
-    const button = within(header as HTMLElement).getByRole('button', { name: 'Upravit Přehled' })
+    const button = await screen.findByRole('button', { name: 'Upravit Přehled' })
     expect(button).toHaveTextContent('Upravit')
     expect(screen.getAllByRole('button', { name: 'Upravit Přehled' })).toHaveLength(1)
-    expect(button.compareDocumentPosition(screen.getByTestId('dashboard-stack')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(button.parentElement).toHaveClass('fixed')
+    // Nad bloky už není řádek hlavičky, titulek zůstává jen pro čtečky
+    const page = screen.getByTestId('dashboard-page')
+    expect(page).not.toContainElement(button)
+    expect(page.querySelector('header')).toBeNull()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Chata U Lesa' })).toHaveClass('sr-only')
+    // Toasty se zvednou nad tlačítko
+    expect(clearance()).toMatch(/^\d+px$/)
 
     fireEvent.click(button)
-    expect(await screen.findByRole('region', { name: 'Upravuješ Přehled' })).toHaveTextContent('V levém menu:')
+    const bar = await screen.findByRole('region', { name: 'Upravuješ Přehled' })
+    expect(bar).toHaveTextContent('V levém menu:')
+    expect(screen.queryByRole('button', { name: 'Upravit Přehled' })).not.toBeInTheDocument()
+    expect(clearance()).toBe('')
+
+    fireEvent.click(within(bar).getByRole('button', { name: 'Hotovo' }))
+    expect(screen.getByRole('button', { name: 'Upravit Přehled' })).toHaveFocus()
+    expect(clearance()).toMatch(/^\d+px$/)
   })
 
   it('host tlačítko v hlavičce nevidí ani na desktopu', async () => {

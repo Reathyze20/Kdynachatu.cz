@@ -207,9 +207,10 @@ export function Toast() {
   }, [dismiss])
 
   return (
-    // Mobil nad spodní lištou, desktop vpravo dole; na stagingu nad kartou „Co vyzkoušet“ (#399, TestingChecklist).
+    // Mobil nad spodní lištou, desktop vpravo dole; na stagingu nad kartou „Co vyzkoušet“ (#399, TestingChecklist),
+    // na desktopovém Přehledu nad plovoucím „Upravit“ (#777, FloatingEditOverviewButton).
     <div
-      className="pointer-events-none fixed inset-x-3 bottom-[max(calc(var(--mobile-nav-height,71px)_+_8px_+_env(safe-area-inset-bottom,0px)),var(--testing-card-clearance,0px))] z-(--z-toast) flex flex-col-reverse gap-2 md:left-auto md:right-5 md:bottom-[max(20px,var(--testing-card-clearance,0px))] md:w-[calc(100%-40px)] md:max-w-[440px]"
+      className="pointer-events-none fixed inset-x-3 bottom-[max(calc(var(--mobile-nav-height,71px)_+_8px_+_env(safe-area-inset-bottom,0px)),var(--testing-card-clearance,0px))] z-(--z-toast) flex flex-col-reverse gap-2 md:left-auto md:right-5 md:bottom-[max(20px,var(--testing-card-clearance,0px),var(--overview-edit-clearance,0px))] md:w-[calc(100%-40px)] md:max-w-[440px]"
       data-testid="toast-container"
     >
       <AnimatePresence mode="popLayout">
