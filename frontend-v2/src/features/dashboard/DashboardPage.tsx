@@ -343,11 +343,11 @@ export function DashboardPage() {
 
   // Upravit (#770) zapne režim úprav; host personalizaci nemá. Pod 1024 px v kartě CabinToday (#765),
   // od 1024 px plovoucí vpravo dole (#777). V režimu úprav ho nahradí Hotovo v liště.
-  const canEdit = !isGuest && !editing;
+  const showEditButton = !isGuest && !editing;
   const openEdit = () => setEditing(true);
   const pageHeader: ReactNode = isDesktop
     ? <h1 className="sr-only">{cabinQuery.data?.name ?? "Přehled"}</h1>
-    : <CabinToday variant="card" weather={blocks.weather} events={blocks.regionEvents} action={canEdit && <EditOverviewButton ref={editButton} onClick={openEdit} />} />;
+    : <CabinToday variant="card" weather={blocks.weather} events={blocks.regionEvents} action={showEditButton && <EditOverviewButton ref={editButton} onClick={openEdit} />} />;
 
   const mainColumn = (
     <div className="dashboard nordic-dashboard" data-testid="dashboard-page">
@@ -425,7 +425,7 @@ export function DashboardPage() {
       {editing && <EditBar menuLabel={isDesktop ? "V levém menu:" : "V hlavičce Přehledu:"} onDone={() => { flushSync(() => setEditing(false)); editButton.current?.focus(); }} />}
       {editing ? <OverviewDnd move={move}>{columns}</OverviewDnd> : columns}
       {editing && <HiddenBlocks ids={[...layout.left, ...layout.right].filter((id) => !shownWhileEditing(id))} layout={layout} />}
-      {isDesktop && canEdit && <FloatingEditOverviewButton ref={editButton} onClick={openEdit} />}
+      {isDesktop && showEditButton && <FloatingEditOverviewButton ref={editButton} onClick={openEdit} />}
       {/* Výzva k instalaci jednou po 3. návštěvě, na konci stránky (#277) */}
       <InstallCard />
       {noteSheetOpen && <NoteSheet note={{ pinnedHandoverNote: pinnedNote, handoverNoteAuthor: pinnedNoteAuthor, handoverNoteUpdatedAt: pinnedNoteUpdatedAt }} onClose={() => setNoteSheetOpen(false)} onSaved={updateNote} />}

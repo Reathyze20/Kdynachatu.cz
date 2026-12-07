@@ -47,7 +47,7 @@ export function FloatingEditOverviewButton({ onClick, ref }: { onClick: () => vo
     const root = document.documentElement;
     const top = wrapper.current?.getBoundingClientRect().top ?? window.innerHeight;
     root.style.setProperty("--overview-edit-clearance", `${Math.ceil(window.innerHeight - top + 8)}px`);
-    return () => root.style.removeProperty("--overview-edit-clearance");
+    return () => { root.style.removeProperty("--overview-edit-clearance"); };
   }, []);
   return createPortal(
     <div ref={wrapper} className="fixed right-6 bottom-6 z-(--z-header)">
