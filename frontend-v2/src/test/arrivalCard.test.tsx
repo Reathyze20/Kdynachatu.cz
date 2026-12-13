@@ -7,7 +7,8 @@ import { Toast } from '@/components/shared/Toast'
 import type { AttentionItem, DashboardReservationsData } from '@/api/dashboard'
 import type { HandoverOverview } from '@/api/handover'
 
-// Příjezdová karta „přivítání“ (#174, mock 03-prijezd). Fiktivní API, žádná reálná data chaty.
+// Příjezd „přivítání“ (#174, mock 03-prijezd). Od #790 (spec #787) je to situace v proužku nad Přehledem
+// a obsah bývalé karty se otevře v panelu. Fiktivní API, žádná reálná data chaty.
 const { responses } = vi.hoisted(() => ({ responses: new Map<string, unknown>() }))
 vi.mock('@/api/client', () => ({
   default: {
@@ -73,7 +74,14 @@ function renderOverview(handover: HandoverOverview, attention: AttentionItem[] =
 }
 
 const ARRIVAL = /^(Vítej na chatě|Zítra přijíždíš)$/
-const arrivalCard = () => screen.findByRole('region', { name: ARRIVAL })
+const strip = () => screen.findByRole('region', { name: 'Situace' })
+/** Otevře detail příjezdu z proužku situací (#787) a vrátí panel. */
+async function arrivalCard() {
+  fireEvent.click(await within(await strip()).findByRole('button', { name: /^(Co přivézt \(\d+\)|Podrobnosti)$/ }))
+  return screen.findByRole('dialog', { name: ARRIVAL })
+}
+/** Situace příjezdu v proužku. */
+const arrivalInStrip = () => screen.queryByText(/^(Vítej na chatě|Zítra přijíždíš), tvůj pobyt/)
 /** Přehled je načtený a dotaz na Předávku doběhl (macrotask po vykreslení). */
 async function overviewSettled() {
   await screen.findByRole('region', { name: 'Chata zatím čeká' })
@@ -92,7 +100,7 @@ afterEach(() => {
   auth.isGuest = false
 })
 
-describe('Příjezdová karta (#174)', () => {
+describe('Příjezd (#174, od #790 v proužku situací)', () => {
   it('v den příjezdu je nahoře na Přehledu: vzkaz jako citace pod uvítáním, pod ním read-only zrcadlo předávky', async () => {
     renderOverview({ myStay: myStay(TODAY), lastHandover: JANA_HANDOVER })
 
@@ -112,16 +120,18 @@ describe('Příjezdová karta (#174)', () => {
     expect(quote.compareDocumentPosition(mirror) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(within(mirror).queryAllByRole('button')).toHaveLength(0)
     expect(within(mirror).queryAllByRole('textbox')).toHaveLength(0)
-    // Hero je nad ostatními kartami Přehledu
-    const headings = within(screen.getByTestId('dashboard-page')).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    expect(headings[0]).toBe('Vítej na chatě')
+    // Příjezd je v proužku nad ostatními kartami Přehledu (#787)
+    const situation = arrivalInStrip()!
+    expect(situation).toHaveTextContent('Vítej na chatě, tvůj pobyt 10.–14. 12.')
+    const firstCard = within(screen.getByTestId('dashboard-page')).getAllByRole('heading', { level: 2 })[0]
+    expect(situation.compareDocumentPosition(firstCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('den před příjezdem karta už je, ale příjezd potvrdit nejde', async () => {
     renderOverview({ myStay: myStay(TOMORROW), lastHandover: JANA_HANDOVER })
 
     const card = await arrivalCard()
-    expect(within(card).getByRole('heading', { level: 2 })).toHaveTextContent('Zítra přijíždíš')
+    expect(within(card).getByRole('heading', { name: 'Zítra přijíždíš' })).toBeInTheDocument()
     expect(card).toHaveTextContent('Tvůj pobyt 11.–14. 12.')
     expect(within(card).getByRole('region', { name: 'Od minule · Jana' })).toBeInTheDocument()
     expect(within(card).queryByRole('button', { name: 'Potvrdit příjezd' })).not.toBeInTheDocument()
@@ -131,13 +141,14 @@ describe('Příjezdová karta (#174)', () => {
     renderOverview({ myStay: myStay(TODAY), lastHandover: JANA_HANDOVER })
 
     fireEvent.click(within(await arrivalCard()).getByRole('button', { name: 'Potvrdit příjezd' }))
-    expect(screen.queryByRole('region', { name: ARRIVAL })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: ARRIVAL })).not.toBeInTheDocument()
+    expect(arrivalInStrip()).not.toBeInTheDocument()
     expect(await screen.findByText('Příjezd potvrzen.')).toBeInTheDocument()
 
     cleanup()
     renderOverview({ myStay: myStay(TODAY), lastHandover: JANA_HANDOVER })
     await overviewSettled()
-    expect(screen.queryByRole('region', { name: ARRIVAL })).not.toBeInTheDocument()
+    expect(arrivalInStrip()).not.toBeInTheDocument()
   })
 
   it('co dochází ukáže s odkazem do Zásob, když nic nedochází, blok není', async () => {
@@ -179,7 +190,7 @@ describe('Příjezdová karta (#174)', () => {
   ])('karta se neukáže, když %s', async (_case, handover) => {
     renderOverview(handover)
     await overviewSettled()
-    expect(screen.queryByRole('region', { name: ARRIVAL })).not.toBeInTheDocument()
+    expect(arrivalInStrip()).not.toBeInTheDocument()
   })
 
   it('host kartu nemá a Předávku nenačítá (dostal by 403)', async () => {
@@ -188,7 +199,7 @@ describe('Příjezdová karta (#174)', () => {
     vi.mocked(apiClient.get).mockClear()
     renderOverview({ myStay: myStay(TODAY), lastHandover: JANA_HANDOVER })
     await overviewSettled()
-    expect(screen.queryByRole('region', { name: ARRIVAL })).not.toBeInTheDocument()
+    expect(arrivalInStrip()).not.toBeInTheDocument()
     expect(vi.mocked(apiClient.get).mock.calls.map(([url]) => url)).not.toContain('/handover')
   })
 
@@ -208,14 +219,15 @@ describe('Příjezdová karta (#174)', () => {
     expect(screen.getAllByRole('region', { name: /^Od minule/ })).toHaveLength(1)
   })
 
-  it('na desktopu je hero v hlavním sloupci nahoře, ne v bočním panelu', async () => {
+  it('na desktopu je příjezd v proužku nad sloupci, ne v bočním panelu', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(min-width: 1024px)', addEventListener: vi.fn(), removeEventListener: vi.fn() }))
     try {
       renderOverview({ myStay: myStay(TODAY), lastHandover: JANA_HANDOVER }, [], { noticeboard: true })
-      const card = await arrivalCard()
-      expect(await screen.findByRole('complementary', { name: 'Kontext chaty' })).not.toContainElement(card)
-      const headings = within(screen.getByTestId('dashboard-page')).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-      expect(headings[0]).toBe('Vítej na chatě')
+      const situations = await strip()
+      expect(situations).toHaveTextContent('Vítej na chatě, tvůj pobyt 10.–14. 12.')
+      expect(await screen.findByRole('complementary', { name: 'Kontext chaty' })).not.toContainElement(situations)
+      const firstCard = within(screen.getByTestId('dashboard-page')).getAllByRole('heading', { level: 2 })[0]
+      expect(situations.compareDocumentPosition(firstCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     } finally {
       vi.unstubAllGlobals()
     }
