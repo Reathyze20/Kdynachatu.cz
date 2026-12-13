@@ -10,7 +10,7 @@ import { DashboardActivationSchema, DashboardReservationsSchema, DashboardShoppi
 import { ActiveReservation, SinceLastCard } from "./ActiveReservation";
 import { CabinScene } from "./CabinScene";
 import { effectiveOrder, effectiveToggles, isFixedBlock, overviewBlocks, useDashboardPrefs } from "./overviewBlocks";
-import { CARD_SIZES, splitColumns, type OverviewCard } from "./overviewColumns";
+import { CARD_SIZES, splitColumns, type OverviewCard, type SplitCard } from "./overviewColumns";
 import type { DashboardBlockId } from "@/api/auth";
 import { useSceneMode } from "./sceneMode";
 import { AdminActivationChecklist } from "./AdminActivationChecklist";
@@ -362,9 +362,12 @@ export function DashboardPage() {
   ) : null);
   // Karty v pořadí priorit (#789): Visí na tobě vždy první, aktivační checklist správce poslední, oba mimo uložené pořadí.
   // Začátek pořadí jde do hlavního sloupce, zbytek do bočního; dělí se podle zapnutých bloků, ne podle dat, ať karty nepřeskakují.
+  // Checklist se načítá zvlášť, proto do dělení nevstupuje a je vždy poslední v bočním sloupci.
   const cardNodes: Record<OverviewCard, ReactNode> = { ...blockNodes, nudges, activation };
-  const cards: OverviewCard[] = ["nudges", ...savedOrder.filter(enabled), ...(activation ? ["activation" as const] : [])];
-  const split = isDesktop ? splitColumns(cards, (card) => CARD_SIZES[card]) : { left: cards, right: [] };
+  const cards: SplitCard[] = ["nudges", ...savedOrder.filter(enabled)];
+  const lastCards: OverviewCard[] = activation ? ["activation"] : [];
+  const { left, right } = isDesktop ? splitColumns(cards, (card) => CARD_SIZES[card]) : { left: cards, right: [] };
+  const split = isDesktop ? { left, right: [...right, ...lastCards] } : { left: [...left, ...lastCards], right };
   const renderCards = (ids: OverviewCard[]) => ids.map((id) => <Fragment key={id}>{cardNodes[id]}</Fragment>);
   const editIds = order.filter(enabled);
   // Režim úprav je jeden seznam na všech šířkách, na desktopu dočasně jeden sloupec (#789)

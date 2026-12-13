@@ -15,20 +15,24 @@ vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'u-1', cabinId: 'c-1', username: 'Eva' }, isAdmin: false }),
 }))
 
+function renderDesktop() {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(min-width: 1024px)', addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
 describe('Přehled ve dvousloupcovém rozložení (#171, #172)', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   // #789 (spec #787): pod 1024 px je jeden sloupec, dva jsou jen od 1024 px; Nástěnka tu vychází do pravého
   it('karty jsou v hlavním sloupci a vzkaz v bočním panelu', async () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(min-width: 1024px)', addEventListener: vi.fn(), removeEventListener: vi.fn() }))
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
-      <QueryClientProvider client={qc}>
-        <MemoryRouter>
-          <DashboardPage />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
+    renderDesktop()
 
     const layout = screen.getByTestId('two-column-layout')
     expect(within(layout).getByTestId('dashboard-page')).toContainElement(screen.getByTestId('dashboard-stack'))
@@ -39,15 +43,7 @@ describe('Přehled ve dvousloupcovém rozložení (#171, #172)', () => {
 
   // #789: začátek pořadí jde do hlavního sloupce; prázdné Visí na tobě se nevykreslí, takže první je Na chatě teď
   it('Na chatě teď je ve výchozím pořadí první karta hlavního sloupce', async () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(min-width: 1024px)', addEventListener: vi.fn(), removeEventListener: vi.fn() }))
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
-      <QueryClientProvider client={qc}>
-        <MemoryRouter>
-          <DashboardPage />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
+    renderDesktop()
 
     await screen.findByTestId('dashboard-handover-widget')
     const stack = screen.getByTestId('dashboard-stack')

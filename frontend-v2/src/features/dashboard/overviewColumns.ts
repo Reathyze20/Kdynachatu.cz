@@ -4,15 +4,17 @@
  */
 import type { DashboardBlockId } from "@/api/auth";
 
-/** Karta Přehledu ve sloupcích: přesouvatelné bloky, Visí na tobě (vždy první) a aktivační checklist správce (vždy poslední). */
-export type OverviewCard = DashboardBlockId | "nudges" | "activation";
+/** Karta, která vstupuje do dělení sloupců: přesouvatelné bloky a Visí na tobě (vždy první). */
+export type SplitCard = DashboardBlockId | "nudges";
+/** Karta Přehledu ve sloupcích. Aktivační checklist správce se načítá zvlášť, do dělení nevstupuje a je poslední v bočním. */
+export type OverviewCard = SplitCard | "activation";
 
 const SMALL = 1;
 const MEDIUM = 2;
 const LARGE = 3;
 
 /** Relativní velikost karet. Odhad, doladí se při ruční kontrole na cílových obrazovkách (spec #787). */
-export const CARD_SIZES: Readonly<Record<OverviewCard, number>> = {
+export const CARD_SIZES: Readonly<Record<SplitCard, number>> = {
   nudges: SMALL,
   now: MEDIUM,
   important: MEDIUM,
@@ -21,14 +23,19 @@ export const CARD_SIZES: Readonly<Record<OverviewCard, number>> = {
   laterAndFree: MEDIUM,
   stayForecast: MEDIUM,
   noticeboard: MEDIUM,
-  activation: LARGE,
 };
 
-/** Karty jdou podle priority shora do levého (širšího) sloupce, dokud nemá aspoň polovinu součtu velikostí; zbytek vpravo ve stejném pořadí. */
+/**
+ * Karty jdou podle priority shora do levého (širšího) sloupce, dokud nemá aspoň polovinu součtu velikostí; zbytek vpravo
+ * ve stejném pořadí. Velikosti jsou kladné.
+ */
 export function splitColumns<T>(cards: readonly T[], sizeOf: (card: T) => number): { left: T[]; right: T[] } {
   const total = cards.reduce((sum, card) => sum + sizeOf(card), 0);
   let leftSize = 0;
-  let cut = 0;
-  while (cut < cards.length && leftSize * 2 < total) leftSize += sizeOf(cards[cut++]);
-  return { left: cards.slice(0, cut), right: cards.slice(cut) };
+  let leftCount = 0;
+  while (leftCount < cards.length && leftSize * 2 < total) {
+    leftSize += sizeOf(cards[leftCount]);
+    leftCount += 1;
+  }
+  return { left: cards.slice(0, leftCount), right: cards.slice(leftCount) };
 }

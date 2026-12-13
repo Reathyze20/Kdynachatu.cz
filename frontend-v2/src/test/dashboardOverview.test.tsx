@@ -1109,6 +1109,7 @@ describe('Přehled: výchozí minimum a bloky podle preferencí (#685)', () => {
       // Akce v kraji je na desktopu v levém menu spolu s počasím (test „levé menu“ níž)
       await waitFor(() => expect(main, 'Scéna chaty').toContainElement(OPTIONAL['Scéna chaty']()))
       for (const name of ['Od minule', 'Potom a volno', 'Předpověď na pobyt', 'Nástěnka'] as const) await waitFor(() => expect(aside, name).toContainElement(OPTIONAL[name]()))
+      expect(within(main).getAllByRole('heading', { level: 2 })[0]).toHaveTextContent('Visí na tobě')
       expect(main).toContainElement(screen.getByRole('region', { name: 'Na chatě teď' }))
       expect(main).toContainElement(screen.getByRole('region', { name: 'Důležité' }))
     } finally {
@@ -1116,7 +1117,7 @@ describe('Přehled: výchozí minimum a bloky podle preferencí (#685)', () => {
     }
   })
 
-  // #789: bez preferencí jsou jen Visí na tobě (1), Na chatě teď (2) a Důležité (2); polovinu 2,5 překročí Na chatě teď
+  // #789 (spec #787): bez preferencí jsou jen Visí na tobě (1), Na chatě teď (2) a Důležité (2); polovinu 2,5 překročí Na chatě teď
   it('desktop bez preferencí: Na chatě teď vlevo, Důležité vpravo', async () => {
     onDesktop()
     try {
@@ -1205,6 +1206,23 @@ describe('Přehled: bloky podle uloženého rozložení (#769)', () => {
       const checklist = await screen.findByTestId('dashboard-activation-widget')
       await order(ALL)
       expect(screen.getByTestId('dashboard-aside').lastElementChild).toBe(checklist)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  // Spec #787, příběh 3: karty po načtení dat nepřeskakují. Checklist se načítá zvlášť, proto do dělení sloupců nevstupuje.
+  it('desktop: checklist správce neposune hranici sloupců, Od minule zůstane v bočním (#789)', async () => {
+    onDesktop()
+    auth.isAdmin = true
+    responses.set('/dashboard/activation', { shouldShow: true, membersCount: 1, activeInviteCount: 0, reservationsCount: 0, shoppingListsCount: 0, completedCount: 1, totalCount: 4 })
+    try {
+      await renderWithLayout(null)
+      await screen.findByTestId('dashboard-activation-widget')
+      await order(ALL)
+      const aside = screen.getByRole('complementary', { name: 'Kontext chaty' })
+      for (const block of ['now', 'important', 'cabinScene'] as const) expect(screen.getByTestId('dashboard-page'), block).toContainElement(BLOCK[block]())
+      for (const block of ['sinceLast', 'laterAndFree', 'stayForecast', 'noticeboard'] as const) expect(aside, block).toContainElement(BLOCK[block]())
     } finally {
       vi.unstubAllGlobals()
     }
