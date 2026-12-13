@@ -148,6 +148,7 @@ Kanonický inventář jsou složky `frontend-v2/src/components/ui/` (primitiva, 
 - Stránka se vykreslí v `<main id="page-container">` z `AppShell`. Shell drží místo pro `MobileHeader` a `MobileNav` (výška `--mobile-nav-height`) a na desktopu šířku a odsazení obsahu. Obal stránky je `p-3 md:p-0`. Spodní odsazení pro navigaci (`pb-20`) se nepřidává.
 - Mezery mezi kartami `gap-4 md:gap-6`, uvnitř karty `p-4 md:p-6`. Obsah se nedotýká okrajů karty. Karta v kartě má `rounded-xl`.
 - Výjimka: blok v režimu úprav Přehledu (`EditOverview.tsx`) je rám kolem existující karty, ne nová karta, a má `Card flush p-2`, stejně jako jeho náhled při tažení. Plné odsazení by na 360 px zúžilo náhled bloku (#775).
+- Výjimka: proužek situací nad Přehledem (`SituationStrip.tsx`) má `Card flush px-3 md:px-4` a pevnou výšku `h-16`. Tlačítka 48 px by se s `p-4` do jednoho řádku pevné výšky nevešla (#790).
 - Dotykové cíle ≥ 48 × 48 px (`--touch-target-min`) s rozestupem 8 px (`--touch-target-gap`), hlavní akce obrazovky 56 px (`--touch-target-primary`).
 
 ### Hlavička (rozhodnutí #262)
