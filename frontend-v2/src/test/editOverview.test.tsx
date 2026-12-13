@@ -112,7 +112,8 @@ describe('režim úprav Přehledu (#770, dřív sheet #686)', () => {
     expect(screen.getByRole('button', { name: 'Upravit Přehled' })).toHaveFocus()
   })
 
-  it('klepnutí na skrytý blok ho ukáže hned, ještě než server odpoví, a uloží ho na konec pravého sloupce', async () => {
+  // #789 (spec #787): vrácený blok jde na konec pořadí priorit, uloží se `order` místo `layout: { left, right }`
+  it('klepnutí na skrytý blok ho ukáže hned, ještě než server odpoví, a uloží ho na konec pořadí', async () => {
     setApi(null)
     renderOverview()
     await screen.findByRole('region', { name: 'Chata zatím čeká' })
@@ -124,8 +125,8 @@ describe('režim úprav Přehledu (#770, dřív sheet #686)', () => {
     // PATCH v tomhle testu nikdy neodpoví: změna se ukáže bez čekání na server
     expect(await screen.findByRole('img', { name: /^Scéna chaty/ })).toBeInTheDocument()
     expect(within(hiddenTray()).queryByRole('button', { name: 'Scéna chaty' })).not.toBeInTheDocument()
-    const layout = { left: ['now', 'important'], right: ['sinceLast', 'laterAndFree', 'stayForecast', 'noticeboard', 'cabinScene'] }
-    expect(apiClient.patch).toHaveBeenCalledWith('/users/me', { dashboardPrefs: { cabinScene: true, layout } })
+    const order = ['now', 'important', 'sinceLast', 'laterAndFree', 'stayForecast', 'noticeboard', 'cabinScene']
+    expect(apiClient.patch).toHaveBeenCalledWith('/users/me', { dashboardPrefs: { cabinScene: true, order, layout: null } })
   })
 
   it('vypnuté Počasí z Přehledu zmizí a po uložení zůstane vypnuté', async () => {
@@ -218,6 +219,8 @@ describe('Upravit Přehled v hlavičce stránky (#765)', () => {
     expect(bar).toHaveTextContent('V levém menu:')
     expect(screen.queryByRole('button', { name: 'Upravit Přehled' })).not.toBeInTheDocument()
     expect(clearance()).toBe('')
+    // #789: do příchodu panelu Pořadí karet je režim úprav i na desktopu jeden sloupec
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
 
     fireEvent.click(within(bar).getByRole('button', { name: 'Hotovo' }))
     expect(screen.getByRole('button', { name: 'Upravit Přehled' })).toHaveFocus()
@@ -274,12 +277,13 @@ describe('host (#686)', () => {
   })
 })
 
-// Přesouvání bloků šipkami a přetažením (#771). jsdom nemá matchMedia = pod 1024 px, jeden seznam levý + pravý.
+// Přesouvání bloků šipkami a přetažením (#771) v jednom seznamu priorit (#789, spec #787 zrušil sloupce).
 describe('přesouvání bloků v režimu úprav (#771)', () => {
   const order = () => screen.getAllByRole('button', { name: /^Přesunout blok / }).map((handle) => handle.getAttribute('aria-label')?.replace('Přesunout blok ', ''))
   const button = (name: string) => screen.getByRole('button', { name })
 
-  it('šipka posune blok i přes hranici sloupců, uloží rozložení hned, oznámí přesun a drží fokus', async () => {
+  // #789 (spec #787): dřív „i přes hranici sloupců“ s uložením `layout`; teď jeden seznam a `order`
+  it('šipka posune blok, uloží pořadí hned, oznámí přesun a drží fokus', async () => {
     setApi({ noticeboard: true })
     renderOverview()
     await openEditMode()
@@ -289,8 +293,8 @@ describe('přesouvání bloků v režimu úprav (#771)', () => {
     fireEvent.click(button('Posunout blok Důležité dolů'))
     // PATCH v tomhle testu nikdy neodpoví: nové pořadí se ukáže bez čekání na server
     await waitFor(() => expect(order()).toEqual(['Na chatě teď', 'Nástěnka', 'Důležité']))
-    const layout = { left: ['now', 'noticeboard'], right: ['cabinScene', 'sinceLast', 'laterAndFree', 'stayForecast', 'important'] }
-    expect(apiClient.patch).toHaveBeenCalledWith('/users/me', { dashboardPrefs: { layout } })
+    const saved = ['now', 'noticeboard', 'cabinScene', 'sinceLast', 'laterAndFree', 'stayForecast', 'important']
+    expect(apiClient.patch).toHaveBeenCalledWith('/users/me', { dashboardPrefs: { order: saved, layout: null } })
     expect(screen.getByText('Blok Důležité přesunut, pozice 3 z 3.')).toBeInTheDocument()
     // Na poslední pozici je ↓ zakázaná, fokus proto přejde na úchyt
     await waitFor(() => expect(button('Přesunout blok Důležité')).toHaveFocus())
@@ -313,12 +317,11 @@ describe('přesouvání bloků v režimu úprav (#771)', () => {
     await waitFor(() => expect(order()[0]).toBe('Na chatě teď'))
   })
 
-  it('úchyt jde ovládat klávesnicí s českými pokyny a oznámeními, prázdný sloupec nabídne místo pro blok', async () => {
+  // #789 (spec #787): prázdný sloupec s „Přetáhni sem blok“ zmizel se sloupci v režimu úprav
+  it('úchyt jde ovládat klávesnicí s českými pokyny a oznámeními', async () => {
     setApi(null)
     renderOverview()
     await openEditMode()
-    // Bez zapnutých volitelných bloků je pravý sloupec prázdný
-    expect(screen.getByText('Přetáhni sem blok')).toBeInTheDocument()
     const handle = button('Přesunout blok Důležité')
     expect(document.getElementById(handle.getAttribute('aria-describedby') ?? '')).toHaveTextContent(/mezerníkem.*Esc/)
     fireEvent.keyDown(handle, { code: 'Space' })

@@ -3,7 +3,7 @@
  * Vždy: hlavička, Kdo jede, Důležité a Visí na tobě (prázdné se nevykreslí samy). Banner zazimování,
  * souhrnná chyba, aktivační checklist správce a instalační karta jdou podle situace, bez přepínače.
  * Volitelné bloky podle efektivních preferencí uživatele (`GET /users/me`) a dat; host personalizaci nemá.
- * Pořadí přesouvatelných bloků ve dvou sloupcích dává `effectiveLayout` (#769).
+ * Pořadí priorit přesouvatelných bloků dává `effectiveOrder` (#789), do sloupců je rozdělí `overviewColumns.ts`.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { authApi, PROFILE_KEY, type DashboardBlockId, type DashboardLayout, type DashboardPrefs, type UserProfile } from "@/api/auth";
@@ -42,7 +42,9 @@ const DEFAULT_LAYOUT: Readonly<Record<keyof DashboardLayout, readonly DashboardB
   left: ["now", "important"],
   right: ["cabinScene", "sinceLast", "laterAndFree", "stayForecast", "noticeboard"],
 };
-const BLOCK_IDS: readonly unknown[] = [...DEFAULT_LAYOUT.left, ...DEFAULT_LAYOUT.right];
+/** Výchozí pořadí priorit = dnešní mobil, tedy výchozí rozložení za sebou (#789, zrcadlí `DEFAULT_DASHBOARD_ORDER`). */
+const DEFAULT_ORDER: readonly DashboardBlockId[] = [...DEFAULT_LAYOUT.left, ...DEFAULT_LAYOUT.right];
+const BLOCK_IDS: readonly unknown[] = DEFAULT_ORDER;
 
 /** Názvy přesouvatelných bloků v hlavičce režimu úprav (#770, spec #768). */
 export const BLOCK_LABELS: Record<DashboardBlockId, string> = { ...OVERVIEW_TOGGLE_LABELS, now: "Na chatě teď", important: "Důležité" };
@@ -50,10 +52,12 @@ export const BLOCK_LABELS: Record<DashboardBlockId, string> = { ...OVERVIEW_TOGG
 /** Na chatě teď a Důležité jdou přesunout, ale ne skrýt (spec #677); ostatní bloky mají přepínač se stejným id. */
 export const isFixedBlock = (id: DashboardBlockId): id is "now" | "important" => id === "now" || id === "important";
 
-/** Vrácený skrytý blok se zapne a zařadí na konec pravého sloupce (#770). */
-export function showBlockChange(layout: DashboardLayout, id: OverviewToggle & DashboardBlockId): DashboardPrefs {
-  const others = (ids: DashboardBlockId[]) => ids.filter((other) => other !== id);
-  return { [id]: true, layout: { left: others(layout.left), right: [...others(layout.right), id] } };
+/** Uložení pořadí (#789): s `layout: null`, ať starý formát postupně zmizí a v cache nezůstane vedle nového pořadí. */
+export const orderChange = (order: DashboardBlockId[]): DashboardPrefs => ({ order, layout: null });
+
+/** Vrácený skrytý blok se zapne a zařadí na konec pořadí (#789, dřív pravého sloupce #770). */
+export function showBlockChange(order: DashboardBlockId[], id: OverviewToggle & DashboardBlockId): DashboardPrefs {
+  return { [id]: true, ...orderChange([...order.filter((other) => other !== id), id]) };
 }
 
 /**
@@ -74,6 +78,24 @@ export function effectiveLayout(stored: DashboardPrefs | null | undefined): Dash
       if (!seen.has(id)) result[side].splice(index, 0, id);
     });
   }
+  return result;
+}
+
+/**
+ * Uložené pořadí priorit po normalizaci (zrcadlí `effectiveDashboardOrder`): neznámá id a duplicity zahodí, chybějící blok
+ * vloží na výchozí pozici. Bez pořadí převede starý `layout` (levý sloupec, pak pravý); bez obou = výchozí pořadí.
+ */
+export function effectiveOrder(stored: DashboardPrefs | null | undefined): DashboardBlockId[] {
+  const order: unknown = stored?.order;
+  if (!Array.isArray(order)) {
+    const { left, right } = effectiveLayout(stored);
+    return [...left, ...right];
+  }
+  const seen = new Set<unknown>();
+  const result = order.filter((id): id is DashboardBlockId => BLOCK_IDS.includes(id) && !seen.has(id) && !!seen.add(id));
+  DEFAULT_ORDER.forEach((id, index) => {
+    if (!seen.has(id)) result.splice(index, 0, id);
+  });
   return result;
 }
 

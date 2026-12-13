@@ -7,17 +7,16 @@
  */
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
-import { DndContext, DragOverlay, useDroppable } from "@dnd-kit/core";
+import { DndContext, DragOverlay } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useReducedMotion } from "framer-motion";
 import { ArrowDown, ArrowUp, GripVertical, Lock, Plus, SlidersHorizontal } from "lucide-react";
-import type { DashboardBlockId, DashboardLayout } from "@/api/auth";
+import type { DashboardBlockId } from "@/api/auth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/shared/Card";
 import { cn } from "@/lib/utils";
 import type { OverviewMove } from "./useOverviewMove";
-import type { Column } from "./overviewMove";
 import { OverviewToggles, SceneModeChoice } from "./OverviewToggles";
 import { BLOCK_LABELS, isFixedBlock, showBlockChange, useResetOverview, useUpdateDashboardPrefs } from "./overviewBlocks";
 
@@ -130,8 +129,8 @@ export function EditableBlock({ id, move, children }: { id: DashboardBlockId; mo
   );
 }
 
-/** Vypnuté bloky dole; klepnutí blok zapne a zařadí na konec pravého sloupce. */
-export function HiddenBlocks({ ids, layout }: { ids: DashboardBlockId[]; layout: DashboardLayout }) {
+/** Vypnuté bloky dole; klepnutí blok zapne a zařadí na konec pořadí (#789). */
+export function HiddenBlocks({ ids, order }: { ids: DashboardBlockId[]; order: DashboardBlockId[] }) {
   const headingId = useId();
   const update = useUpdateDashboardPrefs();
   return (
@@ -140,7 +139,7 @@ export function HiddenBlocks({ ids, layout }: { ids: DashboardBlockId[]; layout:
       {ids.length === 0 && <p className="text-meta text-(--text-muted)">Zatím tu nejsou žádné skryté bloky.</p>}
       <div className="flex flex-wrap gap-2">
         {ids.map((id) => !isFixedBlock(id) && (
-          <Button key={id} variant="secondary" size="sm" onClick={() => update.mutate(showBlockChange(layout, id))}>
+          <Button key={id} variant="secondary" size="sm" onClick={() => update.mutate(showBlockChange(order, id))}>
             <Plus aria-hidden="true" />
             {BLOCK_LABELS[id]}
           </Button>
@@ -150,7 +149,7 @@ export function HiddenBlocks({ ids, layout }: { ids: DashboardBlockId[]; layout:
   );
 }
 
-/** Kontext přetahování kolem obou sloupců; náhled taženého bloku je jeho hlavička. */
+/** Kontext přetahování kolem seznamu bloků; náhled taženého bloku je jeho hlavička. */
 export function OverviewDnd({ move, children }: { move: OverviewMove; children: ReactNode }) {
   const reduceMotion = useReducedMotion();
   return (
@@ -173,16 +172,11 @@ export function OverviewDnd({ move, children }: { move: OverviewMove; children: 
   );
 }
 
-/** Sloupec v režimu úprav: cíl pro přetažení, i prázdný. Zvýrazní se, když do něj tažený blok dopadne. */
-export function EditColumn({ column, ids, move, children }: { column: Column; ids: DashboardBlockId[]; move: OverviewMove; children: ReactNode }) {
-  const { setNodeRef } = useDroppable({ id: column });
-  const active = !!move.dragging && ids.includes(move.dragging);
+/** Režim úprav je jeden seznam priorit na všech šířkách (#789, spec #787), i na desktopu dočasně jeden sloupec. */
+export function EditList({ ids, children }: { ids: DashboardBlockId[]; children: ReactNode }) {
   return (
-    <SortableContext id={column} items={ids} strategy={verticalListSortingStrategy}>
-      <div ref={setNodeRef} className={cn("flex min-h-30 flex-col gap-3 rounded-3xl outline-2 outline-offset-4 outline-transparent outline-dashed", active && "bg-accent outline-primary")}>
-        {children}
-        {ids.length === 0 && <p className="grid min-h-30 place-items-center rounded-2xl border-2 border-dashed border-rule-soft text-meta text-(--text-muted)">Přetáhni sem blok</p>}
-      </div>
+    <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+      <div className="flex flex-col gap-3">{children}</div>
     </SortableContext>
   );
 }

@@ -8,7 +8,7 @@ import { closestCorners, KeyboardSensor, MouseSensor, TouchSensor, useSensor, us
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import type { DashboardBlockId, DashboardLayout } from "@/api/auth";
 import { TOUCH_DRAG_DELAY_MS } from "@/features/reconstruction/dndSensors";
-import { BLOCK_LABELS, useUpdateDashboardPrefs } from "./overviewBlocks";
+import { BLOCK_LABELS, orderChange, useUpdateDashboardPrefs } from "./overviewBlocks";
 import { blockPosition, columnOf, dropBlock, isColumn, moveAnnouncement, moveBlockStep, type Column } from "./overviewMove";
 
 const label = (id: UniqueIdentifier) => BLOCK_LABELS[id as DashboardBlockId];
@@ -19,8 +19,13 @@ const screenReaderInstructions = {
   draggable: "Blok zvedneš mezerníkem nebo Enterem. Šipkami ho posuneš, mezerníkem nebo Enterem položíš, Esc přesun zruší. Na dotyku blok podrž a táhni.",
 };
 
-/** Stav přesouvání pro DashboardPage: rozložení i během tažení, šipky a vlastnosti pro DndContext. */
-export function useOverviewMove(layout: DashboardLayout, visible: (id: DashboardBlockId) => boolean, single: boolean) {
+/**
+ * Stav přesouvání pro DashboardPage: pořadí i během tažení, šipky a vlastnosti pro DndContext.
+ * Od #789 jeden seznam priorit na všech šířkách; logika sloupců ho zatím vede jako levý sloupec bez pravého.
+ */
+export function useOverviewMove(order: DashboardBlockId[], visible: (id: DashboardBlockId) => boolean) {
+  const layout: DashboardLayout = { left: order, right: [] };
+  const single = true;
   const update = useUpdateDashboardPrefs();
   // `id: null` = blok je puštěný a čeká, až optimistický zápis dorazí do cache (jinak by na okamžik skočil zpět)
   const [drag, setDrag] = useState<{ id: DashboardBlockId | null; layout: DashboardLayout } | null>(null);
@@ -32,7 +37,7 @@ export function useOverviewMove(layout: DashboardLayout, visible: (id: Dashboard
   useEffect(() => { if (drag && settled) setDrag(null); }, [drag, settled]);
   const options = { single, visible };
   const announce = (next: DashboardLayout, id: DashboardBlockId) => moveAnnouncement(BLOCK_LABELS[id], blockPosition(next, id, options), single);
-  const save = (next: DashboardLayout) => update.mutate({ layout: next });
+  const save = (next: DashboardLayout) => update.mutate(orderChange([...next.left, ...next.right]));
   const dropped = (id: UniqueIdentifier, over?: UniqueIdentifier) => dropBlock(current, id as DashboardBlockId, target(over), visible) ?? current;
 
   // Po posunu šipkou zůstane fokus na stejné šipce, u zakázané přejde na úchyt (blok se mohl v DOM přesunout)
@@ -71,7 +76,7 @@ export function useOverviewMove(layout: DashboardLayout, visible: (id: Dashboard
   };
   const dnd: DndContextProps = {
     sensors,
-    collisionDetection: closestCorners, // doporučení @dnd-kit pro víc sloupců, najde i prázdný sloupec
+    collisionDetection: closestCorners, // sloupcová logika z #771, úklid na jeden seznam je navazující krok #789
     accessibility: { announcements, screenReaderInstructions },
     onDragStart: ({ active }) => setDrag({ id: active.id as DashboardBlockId, layout: current }),
     // Do druhého sloupce blok přejde už během tažení, ať je vidět, kam dopadne; v rámci sloupce řadí @dnd-kit sám
@@ -89,7 +94,7 @@ export function useOverviewMove(layout: DashboardLayout, visible: (id: Dashboard
     },
     onDragCancel: () => setDrag(null),
   };
-  return { layout: current, dragging: drag?.id ?? null, message, step, canStep, dnd };
+  return { order: current.left, dragging: drag?.id ?? null, message, step, canStep, dnd };
 }
 
 export type OverviewMove = ReturnType<typeof useOverviewMove>;

@@ -9,7 +9,8 @@ import type { CabinSettings, DashboardActivationData, DashboardReservationsData,
 import { DashboardActivationSchema, DashboardReservationsSchema, DashboardShoppingSchema, DashboardNotesSchema } from "@/api/schemas";
 import { ActiveReservation, SinceLastCard } from "./ActiveReservation";
 import { CabinScene } from "./CabinScene";
-import { effectiveLayout, effectiveToggles, isFixedBlock, overviewBlocks, useDashboardPrefs } from "./overviewBlocks";
+import { effectiveOrder, effectiveToggles, isFixedBlock, overviewBlocks, useDashboardPrefs } from "./overviewBlocks";
+import { CARD_SIZES, splitColumns, type OverviewCard, type SplitCard } from "./overviewColumns";
 import type { DashboardBlockId } from "@/api/auth";
 import { useSceneMode } from "./sceneMode";
 import { AdminActivationChecklist } from "./AdminActivationChecklist";
@@ -20,9 +21,8 @@ import { AttentionCard } from "./AttentionCard";
 import { LaterAndFreeCard } from "./LaterAndFreeCard";
 import { buildAttention } from "./attention";
 import { NoteSheet } from "./NoteSheet";
-import { EditableBlock, EditBar, EditColumn, EditOverviewButton, FloatingEditOverviewButton, HiddenBlocks, OverviewDnd } from "./EditOverview";
+import { EditableBlock, EditBar, EditList, EditOverviewButton, FloatingEditOverviewButton, HiddenBlocks, OverviewDnd } from "./EditOverview";
 import { useOverviewMove } from "./useOverviewMove";
-import type { Column } from "./overviewMove";
 import { SituationStrip, type Situation } from "./SituationStrip";
 import { arrivalSituation } from "./situations";
 import { useArrival } from "./useArrival";
@@ -281,13 +281,13 @@ export function DashboardPage() {
     </>
   );
 
-  // Přesouvatelné bloky (#769, spec #768) v pořadí z rozložení uživatele; host má výchozí
+  // Přesouvatelné bloky v pořadí priorit uživatele (#789, spec #787); host má výchozí
   const sceneBlock = blocks.cabinScene && reservationsData && (
     <motion.div variants={cardVariants} className="empty:hidden" data-testid="dashboard-scene-widget">
       <CabinScene data={reservationsData} winterized={isWinterized} weather={todayWeather} mode={sceneMode} />
     </motion.div>
   );
-  const savedLayout = effectiveLayout(isGuest ? null : prefs);
+  const savedOrder = effectiveOrder(isGuest ? null : prefs);
   const blockNodes: Record<DashboardBlockId, ReactNode> = {
     now: (
       <motion.div variants={cardVariants} data-testid="dashboard-reservation-widget">
@@ -342,21 +342,44 @@ export function DashboardPage() {
       </div>
     ),
   };
-  // V režimu úprav jsou vidět i prázdné zapnuté bloky (jen náhled), vypnuté leží dole mezi skrytými (#770)
-  const toggles = effectiveToggles(prefs);
-  const shownWhileEditing = (id: DashboardBlockId) => isFixedBlock(id) || toggles[id];
-  // Přesouvání (#771): pod 1024 px je jeden seznam, během tažení platí rozpracované rozložení
-  const move = useOverviewMove(savedLayout, shownWhileEditing, !isDesktop);
-  const layout = editing ? move.layout : savedLayout;
-  const renderColumn = (column: Column) => {
-    if (!editing) return layout[column].map((id) => <Fragment key={id}>{blockNodes[id]}</Fragment>);
-    const ids = layout[column].filter(shownWhileEditing);
-    return (
-      <EditColumn column={column} ids={ids} move={move}>
-        {ids.map((id) => <EditableBlock key={id} id={id} move={move}>{blockNodes[id]}</EditableBlock>)}
-      </EditColumn>
-    );
-  };
+  // Zapnuté bloky: v režimu úprav jsou vidět i prázdné (jen náhled), vypnuté leží dole mezi skrytými (#770)
+  const toggles = effectiveToggles(isGuest ? null : prefs);
+  const enabled = (id: DashboardBlockId) => isFixedBlock(id) || toggles[id];
+  // Přesouvání (#771) v jednom seznamu (#789), během tažení platí rozpracované pořadí
+  const move = useOverviewMove(savedOrder, enabled);
+  const order = editing ? move.order : savedOrder;
+
+  const activation = isAdmin && (activationQuery.isLoading ? (
+    <motion.div variants={cardVariants} data-testid="dashboard-activation-widget">
+      <ActivationChecklistSkeleton />
+    </motion.div>
+  ) : activationQuery.isSuccess && activationQuery.data?.shouldShow ? (
+    <motion.div variants={cardVariants} data-testid="dashboard-activation-widget">
+      <ErrorBoundary fallbackRender={() => null}>
+        <AdminActivationChecklist data={activationQuery.data} />
+      </ErrorBoundary>
+    </motion.div>
+  ) : null);
+  // Karty v pořadí priorit (#789): Visí na tobě vždy první, aktivační checklist správce poslední, oba mimo uložené pořadí.
+  // Začátek pořadí jde do hlavního sloupce, zbytek do bočního; dělí se podle zapnutých bloků, ne podle dat, ať karty nepřeskakují.
+  // Checklist se načítá zvlášť, proto do dělení nevstupuje a je vždy poslední v bočním sloupci.
+  const cardNodes: Record<OverviewCard, ReactNode> = { ...blockNodes, nudges, activation };
+  const cards: SplitCard[] = ["nudges", ...savedOrder.filter(enabled)];
+  const lastCards: OverviewCard[] = activation ? ["activation"] : [];
+  const { left, right } = isDesktop ? splitColumns(cards, (card) => CARD_SIZES[card]) : { left: cards, right: [] };
+  const split = isDesktop ? { left, right: [...right, ...lastCards] } : { left: [...left, ...lastCards], right };
+  const renderCards = (ids: OverviewCard[]) => ids.map((id) => <Fragment key={id}>{cardNodes[id]}</Fragment>);
+  const editIds = order.filter(enabled);
+  // Režim úprav je jeden seznam na všech šířkách, na desktopu dočasně jeden sloupec (#789)
+  const editList = (
+    <>
+      {nudges}
+      <EditList ids={editIds}>
+        {editIds.map((id) => <EditableBlock key={id} id={id} move={move}>{blockNodes[id]}</EditableBlock>)}
+      </EditList>
+      {activation}
+    </>
+  );
 
   // Upravit (#770) zapne režim úprav; host personalizaci nemá. Pod 1024 px v kartě CabinToday (#765),
   // od 1024 px plovoucí vpravo dole (#777). V režimu úprav ho nahradí Hotovo v liště.
@@ -374,22 +397,7 @@ export function DashboardPage() {
 
       {!isDesktop && <SituationStrip situations={situations} />}
 
-      {/* Visí na tobě a aktivační checklist jsou situační karty nad sloupci, mimo rozložení (#768) */}
-      {nudges}
-
-      {isAdmin && (activationQuery.isLoading ? (
-        <motion.div variants={cardVariants} data-testid="dashboard-activation-widget">
-          <ActivationChecklistSkeleton />
-        </motion.div>
-      ) : activationQuery.isSuccess && activationQuery.data?.shouldShow ? (
-        <motion.div variants={cardVariants} data-testid="dashboard-activation-widget">
-          <ErrorBoundary fallbackRender={() => null}>
-            <AdminActivationChecklist data={activationQuery.data} />
-          </ErrorBoundary>
-        </motion.div>
-      ) : null)}
-
-      {/* Levý sloupec rozložení (#769), karty se nenatahují do výšky sousedů (#172) */}
+      {/* Levý sloupec (na mobilu všechny karty), karty se nenatahují do výšky sousedů (#172) */}
       <motion.div
         className="dashboard-stack"
         variants={stackVariants}
@@ -397,16 +405,15 @@ export function DashboardPage() {
         animate="visible"
         data-testid="dashboard-stack"
       >
-        {renderColumn("left")}
+        {editing ? editList : renderCards(split.left)}
       </motion.div>
     </div>
   );
 
-  // Pravý sloupec rozložení (#769); pod 1024 px ho TwoColumnLayout složí pod levý.
-  // Bez viditelného bloku se nevykreslí, v režimu úprav ano, aby do něj šlo blok přetáhnout (#771).
-  const aside = (editing || layout.right.some((id) => !!blockNodes[id])) && (
+  // Pravý sloupec jen od 1024 px mimo režim úprav (#789); bez viditelné karty se nevykreslí
+  const aside = !editing && split.right.some((id) => !!cardNodes[id]) && (
     <div className="dashboard-aside" data-testid="dashboard-aside">
-      {renderColumn("right")}
+      {renderCards(split.right)}
     </div>
   );
   const columns = <TwoColumnLayout aside={aside} asideLabel="Kontext chaty">{mainColumn}</TwoColumnLayout>;
@@ -418,7 +425,7 @@ export function DashboardPage() {
       {/* Na desktopu je proužek situací nad oběma sloupci (#790), na mobilu pod kartou dneška */}
       {isDesktop && <SituationStrip situations={situations} className="mx-5 mt-2" />}
       {editing ? <OverviewDnd move={move}>{columns}</OverviewDnd> : columns}
-      {editing && <HiddenBlocks ids={[...layout.left, ...layout.right].filter((id) => !shownWhileEditing(id))} layout={layout} />}
+      {editing && <HiddenBlocks ids={order.filter((id) => !enabled(id))} order={order} />}
       {isDesktop && showEditButton && <FloatingEditOverviewButton ref={editButton} onClick={openEdit} />}
       {/* Výzva k instalaci jednou po 3. návštěvě, na konci stránky (#277) */}
       <InstallCard />

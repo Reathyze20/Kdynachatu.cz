@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DashboardPrefs } from '@/api/auth'
-import { effectiveLayout } from '@/features/dashboard/overviewBlocks'
+import { effectiveLayout, effectiveOrder } from '@/features/dashboard/overviewBlocks'
 
 // Rozložení Přehledu (#769, spec #768): zrcadlo `effectiveDashboardLayout` v src/utils/dashboardPrefs.ts
 describe('effectiveLayout (#769)', () => {
@@ -29,5 +29,28 @@ describe('effectiveLayout (#769)', () => {
       left: ['now'],
       right: ['cabinScene', 'sinceLast', 'laterAndFree', 'stayForecast', 'noticeboard', 'important'],
     })
+  })
+})
+
+// Pořadí priorit (#789, spec #787): zrcadlo `effectiveDashboardOrder` v src/utils/dashboardPrefs.ts
+describe('effectiveOrder (#789)', () => {
+  const DEFAULT = ['now', 'important', 'cabinScene', 'sinceLast', 'laterAndFree', 'stayForecast', 'noticeboard']
+  const effective = (prefs: unknown) => effectiveOrder(prefs as DashboardPrefs)
+
+  it('bez uloženého pořadí ani rozložení vrátí výchozí pořadí, tedy dnešní mobil', () => {
+    for (const prefs of [null, undefined, { weather: false }, { order: null }, { order: 'now' }, { layout: null }, { order: [] }]) expect(effective(prefs)).toEqual(DEFAULT)
+  })
+
+  it('úplné uložené pořadí vrátí beze změny a má přednost před rozložením', () => {
+    const order = ['noticeboard', 'stayForecast', 'now', 'cabinScene', 'important', 'laterAndFree', 'sinceLast']
+    expect(effective({ order: [...order], layout: { left: ['now'], right: ['important'] } })).toEqual(order)
+  })
+
+  it('neznámá id a duplicity zahodí, chybějící blok vloží na jeho výchozí pozici, u kratšího seznamu na konec', () => {
+    expect(effective({ order: ['noticeboard', 'quickLinks', 'now', 'noticeboard', 7] })).toEqual(['noticeboard', 'important', 'cabinScene', 'sinceLast', 'laterAndFree', 'stayForecast', 'now'])
+  })
+
+  it('bez pořadí převede dvousloupcové rozložení: levý sloupec, pak pravý, chybějící bloky ve výchozím sloupci', () => {
+    expect(effective({ layout: { left: ['noticeboard', 'now'], right: ['important'] } })).toEqual(['noticeboard', 'now', 'cabinScene', 'sinceLast', 'laterAndFree', 'stayForecast', 'important'])
   })
 })
