@@ -1197,7 +1197,8 @@ describe('Přehled: bloky podle uloženého rozložení (#769)', () => {
     }
   })
 
-  it('desktop: aktivační checklist správce je poslední kartou svého sloupce, mimo uložené pořadí (#789)', async () => {
+  // Spec #787, příběh 3: karty po načtení dat nepřeskakují. Checklist se načítá zvlášť, do dělení nevstupuje a je poslední v bočním.
+  it('desktop: checklist správce je poslední v bočním sloupci a neposune hranici sloupců (#789)', async () => {
     onDesktop()
     auth.isAdmin = true
     responses.set('/dashboard/activation', { shouldShow: true, membersCount: 1, activeInviteCount: 0, reservationsCount: 0, shoppingListsCount: 0, completedCount: 1, totalCount: 4 })
@@ -1205,22 +1206,8 @@ describe('Přehled: bloky podle uloženého rozložení (#769)', () => {
       await renderWithLayout(null)
       const checklist = await screen.findByTestId('dashboard-activation-widget')
       await order(ALL)
-      expect(screen.getByTestId('dashboard-aside').lastElementChild).toBe(checklist)
-    } finally {
-      vi.unstubAllGlobals()
-    }
-  })
-
-  // Spec #787, příběh 3: karty po načtení dat nepřeskakují. Checklist se načítá zvlášť, proto do dělení sloupců nevstupuje.
-  it('desktop: checklist správce neposune hranici sloupců, Od minule zůstane v bočním (#789)', async () => {
-    onDesktop()
-    auth.isAdmin = true
-    responses.set('/dashboard/activation', { shouldShow: true, membersCount: 1, activeInviteCount: 0, reservationsCount: 0, shoppingListsCount: 0, completedCount: 1, totalCount: 4 })
-    try {
-      await renderWithLayout(null)
-      await screen.findByTestId('dashboard-activation-widget')
-      await order(ALL)
       const aside = screen.getByRole('complementary', { name: 'Kontext chaty' })
+      expect(screen.getByTestId('dashboard-aside').lastElementChild).toBe(checklist)
       for (const block of ['now', 'important', 'cabinScene'] as const) expect(screen.getByTestId('dashboard-page'), block).toContainElement(BLOCK[block]())
       for (const block of ['sinceLast', 'laterAndFree', 'stayForecast', 'noticeboard'] as const) expect(aside, block).toContainElement(BLOCK[block]())
     } finally {

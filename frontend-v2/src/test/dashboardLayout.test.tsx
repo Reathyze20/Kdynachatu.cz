@@ -30,7 +30,8 @@ function renderDesktop() {
 describe('Přehled ve dvousloupcovém rozložení (#171, #172)', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  // #789 (spec #787): pod 1024 px je jeden sloupec, dva jsou jen od 1024 px; Nástěnka tu vychází do pravého
+  // #789 (spec #787): dva sloupce jsou jen od 1024 px. Začátek pořadí jde do hlavního sloupce; prázdné Visí na tobě
+  // se nevykreslí, takže první kartou je Na chatě teď.
   it('karty jsou v hlavním sloupci a vzkaz v bočním panelu', async () => {
     renderDesktop()
 
@@ -39,14 +40,6 @@ describe('Přehled ve dvousloupcovém rozložení (#171, #172)', () => {
     // #685: Nástěnka se ukáže až s preferencemi; od #789 jde do bočního panelu jako karta za polovinou pořadí
     const handover = await screen.findByTestId('dashboard-handover-widget')
     expect(screen.getByRole('complementary', { name: 'Kontext chaty' })).toContainElement(handover)
-  })
-
-  // #789: začátek pořadí jde do hlavního sloupce; prázdné Visí na tobě se nevykreslí, takže první je Na chatě teď
-  it('Na chatě teď je ve výchozím pořadí první karta hlavního sloupce', async () => {
-    renderDesktop()
-
-    await screen.findByTestId('dashboard-handover-widget')
-    const stack = screen.getByTestId('dashboard-stack')
-    expect(stack.firstElementChild).toBe(screen.getByTestId('dashboard-reservation-widget'))
+    expect(screen.getByTestId('dashboard-stack').firstElementChild).toBe(screen.getByTestId('dashboard-reservation-widget'))
   })
 })
