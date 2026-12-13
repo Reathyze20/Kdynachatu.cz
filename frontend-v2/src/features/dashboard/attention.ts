@@ -25,7 +25,7 @@ export type AttentionRow =
 export interface Attention {
   /** Nejvýš tři řádky karty. */
   rows: AttentionRow[];
-  /** Kolik věcí se nevešlo (souhrn „+ N dalších“). */
+  /** Kolik věcí se nevešlo (odkaz „a další N“ do panelu, #791). */
   more: number;
   /** Všechno pro „Zkopírovat pro WhatsApp“. */
   all: AttentionRow[];
