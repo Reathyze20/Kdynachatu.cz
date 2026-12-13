@@ -35,6 +35,8 @@ import { InstallCard } from "@/components/shared/InstallCard";
 import { DASHBOARD_RESERVATIONS_KEY } from "@/features/reservations/hooks/useReservations";
 import { DASHBOARD_SHOPPING_KEY } from "@/features/shopping/hooks/useShoppingLists";
 import { FeatureErrorFallback } from "@/components/shared/FeatureErrorFallback";
+import { reportError } from "@/lib/errorReporting";
+import { extractSupportErrorDetails } from "@/lib/errorDetails";
 import { TwoColumnLayout } from "@/components/layout/TwoColumnLayout";
 import { Card } from "@/components/shared/Card";
 import { getLocalTodayIso } from "@/lib/dateUtils";
@@ -238,10 +240,17 @@ export function DashboardPage() {
   // Proužek situací (#790): pořadí podle závažnosti chyba → zazimování → příjezd
   const situations = ([
     manyFailed && { id: "error", icon: TriangleAlert, tone: "error", text: "Část přehledu se nepodařilo načíst", action: { label: "Zkusit znovu", onClick: retryFailed } },
-    cabinError && { id: "cabin-error", icon: TriangleAlert, tone: "error", text: "Nepodařilo se načíst nastavení chaty, některé karty nemusí fungovat.", action: { label: "Zkusit znovu", onClick: () => void cabinQuery.refetch() } },
-    isWinterized && { id: "winter", icon: Snowflake, tone: "info", text: "Chata je zazimovaná. Mrazové výstrahy a speciální režim jsou aktivní." },
+    cabinError && { id: "cabin-error", icon: TriangleAlert, tone: "error", text: "Nepodařilo se načíst nastavení chaty, některé karty nemusí fungovat", action: { label: "Zkusit znovu", onClick: () => void cabinQuery.refetch() } },
+    isWinterized && { id: "winter", icon: Snowflake, tone: "info", text: "Chata je zazimovaná, mrazové výstrahy a speciální režim jsou aktivní" },
     arrival && arrivalSituation(arrival, shoppingQuery.data?.attention),
   ] satisfies (Situation | false | null)[]).filter((s) => !!s);
+  // Souhrnná chyba v proužku se hlásí stejně jako dřív z FeatureErrorFallback
+  const summaryError = manyFailed ? (failedQueries[0].error as Error | null) : null;
+  useEffect(() => {
+    if (!summaryError) return;
+    const { requestId, errorId } = extractSupportErrorDetails(summaryError);
+    reportError({ message: summaryError.message ?? "Unknown error", stack: summaryError.stack, component: "Část přehledu se nepodařilo načíst", requestId, errorId, path: window.location.pathname });
+  }, [summaryError]);
   const tray = useTrayNudges(reservationsQuery.data, shoppingQuery.data);
   const nudges = <NudgeTray nudges={tray.nudges} onDismiss={tray.dismiss} />;
   // Důležité (#682): plyn a Došlo ★ jen tomu, komu je nenese „Visí na tobě“ (#274); bouřka z počasí, i když karta počasí není vidět

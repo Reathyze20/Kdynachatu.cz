@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import type { HandoverOverview } from '@/api/handover'
+import { reportError } from '@/lib/errorReporting'
 
 // Proužek situací nad Přehledem (#790, spec #787). Fiktivní API, žádná reálná data chaty.
 const { responses } = vi.hoisted(() => ({ responses: new Map<string, unknown>() }))
@@ -85,6 +86,8 @@ describe('proužek situací (#790)', () => {
     await waitFor(() => expect(next()).toHaveTextContent('1/3'))
     expect(region).toHaveTextContent('Část přehledu se nepodařilo načíst')
     expect(within(region).getByRole('button', { name: 'Zkusit znovu' })).toBeInTheDocument()
+    // Výpadek se dál hlásí do logu jako dřív z karty chyby
+    expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ message: 'Request failed', component: 'Část přehledu se nepodařilo načíst' }))
 
     await userEvent.click(next())
     expect(next()).toHaveTextContent('2/3')

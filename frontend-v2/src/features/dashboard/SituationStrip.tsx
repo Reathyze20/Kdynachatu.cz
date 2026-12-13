@@ -14,8 +14,8 @@ import { cn } from "@/lib/utils";
 export interface Situation {
   id: string;
   icon: LucideIcon;
-  /** Tón ikony (DESIGN.md §2): chyba, informace, hlavní akce, nebo tichý. */
-  tone: "error" | "info" | "primary" | "muted";
+  /** Tón ikony (DESIGN.md §2). Chyba je navíc `role="alert"`, ostatní jen tiše hlášená změna. */
+  tone: "error" | "info" | "primary";
   text: string;
   /** Akce rovnou v proužku, např. „Zkusit znovu“. */
   action?: { label: string; onClick: () => void };
@@ -38,8 +38,8 @@ export function SituationStrip({ situations, className }: { situations: Situatio
   return (
     <Card as="section" flush aria-label="Situace" className={cn("flex h-16 shrink-0 items-center gap-3 px-3 md:px-4", className)}>
       {/* Stavová barva jen na dekorativní ikoně (#661) */}
-      <Icon size={20} aria-hidden="true" className={cn("shrink-0", { error: "text-(--status-error)", info: "text-(--status-info)", primary: "text-primary", muted: "text-(--text-muted)" }[current.tone])} />
-      <p role={current.tone === "error" ? "alert" : undefined} aria-live="polite" className="m-0 line-clamp-2 min-w-0 flex-1 text-label text-(--text-main) md:text-body">
+      <Icon size={20} aria-hidden="true" className={cn("shrink-0", { error: "text-(--status-error)", info: "text-(--status-info)", primary: "text-primary" }[current.tone])} />
+      <p {...(current.tone === "error" ? { role: "alert" } : { "aria-live": "polite" as const })} className="m-0 line-clamp-2 min-w-0 flex-1 text-body text-(--text-main)">
         {current.text}
       </p>
       {current.action && (

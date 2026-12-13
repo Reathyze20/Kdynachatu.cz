@@ -81,7 +81,7 @@ async function arrivalCard() {
   return screen.findByRole('dialog', { name: ARRIVAL })
 }
 /** Situace příjezdu v proužku. */
-const arrivalSituation = () => screen.queryByText(/^(Vítej na chatě|Zítra přijíždíš), tvůj pobyt/)
+const arrivalInStrip = () => screen.queryByText(/^(Vítej na chatě|Zítra přijíždíš), tvůj pobyt/)
 /** Přehled je načtený a dotaz na Předávku doběhl (macrotask po vykreslení). */
 async function overviewSettled() {
   await screen.findByRole('region', { name: 'Chata zatím čeká' })
@@ -121,7 +121,7 @@ describe('Příjezd (#174, od #790 v proužku situací)', () => {
     expect(within(mirror).queryAllByRole('button')).toHaveLength(0)
     expect(within(mirror).queryAllByRole('textbox')).toHaveLength(0)
     // Příjezd je v proužku nad ostatními kartami Přehledu (#787)
-    const situation = arrivalSituation()!
+    const situation = arrivalInStrip()!
     expect(situation).toHaveTextContent('Vítej na chatě, tvůj pobyt 10.–14. 12.')
     const firstCard = within(screen.getByTestId('dashboard-page')).getAllByRole('heading', { level: 2 })[0]
     expect(situation.compareDocumentPosition(firstCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -142,13 +142,13 @@ describe('Příjezd (#174, od #790 v proužku situací)', () => {
 
     fireEvent.click(within(await arrivalCard()).getByRole('button', { name: 'Potvrdit příjezd' }))
     expect(screen.queryByRole('dialog', { name: ARRIVAL })).not.toBeInTheDocument()
-    expect(arrivalSituation()).not.toBeInTheDocument()
+    expect(arrivalInStrip()).not.toBeInTheDocument()
     expect(await screen.findByText('Příjezd potvrzen.')).toBeInTheDocument()
 
     cleanup()
     renderOverview({ myStay: myStay(TODAY), lastHandover: JANA_HANDOVER })
     await overviewSettled()
-    expect(arrivalSituation()).not.toBeInTheDocument()
+    expect(arrivalInStrip()).not.toBeInTheDocument()
   })
 
   it('co dochází ukáže s odkazem do Zásob, když nic nedochází, blok není', async () => {
@@ -190,7 +190,7 @@ describe('Příjezd (#174, od #790 v proužku situací)', () => {
   ])('karta se neukáže, když %s', async (_case, handover) => {
     renderOverview(handover)
     await overviewSettled()
-    expect(arrivalSituation()).not.toBeInTheDocument()
+    expect(arrivalInStrip()).not.toBeInTheDocument()
   })
 
   it('host kartu nemá a Předávku nenačítá (dostal by 403)', async () => {
@@ -199,7 +199,7 @@ describe('Příjezd (#174, od #790 v proužku situací)', () => {
     vi.mocked(apiClient.get).mockClear()
     renderOverview({ myStay: myStay(TODAY), lastHandover: JANA_HANDOVER })
     await overviewSettled()
-    expect(arrivalSituation()).not.toBeInTheDocument()
+    expect(arrivalInStrip()).not.toBeInTheDocument()
     expect(vi.mocked(apiClient.get).mock.calls.map(([url]) => url)).not.toContain('/handover')
   })
 

@@ -18,7 +18,7 @@ export function ArrivalDetail({ arrival, supplies = [] }: { arrival: Arrival; su
   const author = lastHandover ? lastHandover.completedByUsername ?? lastHandover.organizer.username : null;
 
   return (
-    <div className="flex flex-col gap-4" data-testid="dashboard-arrival-detail">
+    <div className="flex flex-col gap-4">
       <p className="text-meta text-(--text-muted)">Tvůj pobyt {formatDateRange(stay.from, stay.to)}</p>
 
       {note && <HandoverNote note={note} author={author} />}
