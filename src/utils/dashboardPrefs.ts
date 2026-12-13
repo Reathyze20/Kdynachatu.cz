@@ -52,6 +52,8 @@ export function effectiveDashboardPrefs(stored: DashboardPrefs | null | undefine
 export function mergeDashboardPrefs(stored: DashboardPrefs | null | undefined, change: DashboardPrefs | null): DashboardPrefs | null {
   if (change === null) return null;
   const merged: Record<string, unknown> = isPlainObject(stored) ? { ...stored } : {};
+  // Starší klient pošle jen layout (#788): uložené order by ho přebilo a jeho změna by se ztratila
+  if (isPlainObject(change.layout) && change.order === undefined) delete merged.order;
   for (const [key, value] of Object.entries(change)) {
     if (value === null) delete merged[key];
     else if (value !== undefined) merged[key] = value;
@@ -89,4 +91,39 @@ export function effectiveDashboardLayout(stored: DashboardPrefs | null | undefin
     });
   }
   return result;
+}
+
+/** Výchozí pořadí priorit = dnešní mobilní pořadí (#788, spec #787). */
+export const DEFAULT_DASHBOARD_ORDER: readonly DashboardBlockId[] = Object.freeze([...DASHBOARD_BLOCK_IDS]);
+
+/**
+ * Uložené pořadí priorit po normalizaci (#788): neznámá id a duplicity zahodí (platí první výskyt), chybějící blok
+ * vloží na jeho výchozí pozici (nebo na konec, když je seznam kratší). Bez uloženého `order` se převede starý `layout`
+ * tak, jak ho Přehled dnes ukazuje na mobilu (levý sloupec, pak pravý); bez obou = výchozí pořadí.
+ */
+export function effectiveDashboardOrder(stored: DashboardPrefs | null | undefined): DashboardBlockId[] {
+  const order: unknown = isPlainObject(stored) ? stored.order : null;
+  if (!Array.isArray(order)) {
+    // Výchozí rozložení za sebou je výchozí pořadí, takže bez platného layout vyjde výchozí pořadí
+    const { left, right } = effectiveDashboardLayout(stored);
+    return [...left, ...right];
+  }
+  const seen = new Set<DashboardBlockId>();
+  const result = order.filter((id): id is DashboardBlockId => isBlockId(id) && !seen.has(id) && !!seen.add(id));
+  DEFAULT_DASHBOARD_ORDER.forEach((id, index) => {
+    if (!seen.has(id)) result.splice(index, 0, id);
+  });
+  return result;
+}
+
+/**
+ * Preference, jak je vrací `GET`/`PATCH /users/me` (#788): kdo si pořadí někdy nastavil (`order` nebo starý `layout`),
+ * dostane navíc `order` normalizované. Ostatní preference zůstanou, jak jsou uložené (null = nic nenastavil, #681),
+ * takže dnešní klient funguje beze změny; chybějící `order` znamená výchozí pořadí.
+ */
+export function presentDashboardPrefs(stored: unknown): DashboardPrefs | null {
+  if (!isPlainObject(stored)) return null;
+  const prefs = stored as DashboardPrefs;
+  if (!("order" in prefs) && !("layout" in prefs)) return prefs;
+  return { ...prefs, order: effectiveDashboardOrder(prefs) };
 }

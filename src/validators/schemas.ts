@@ -357,6 +357,11 @@ const dashboardLayoutSchema = z
   .object({ left: dashboardBlockColumn, right: dashboardBlockColumn })
   .strict()
   .refine(({ left, right }) => new Set([...left, ...right]).size === left.length + right.length, "Blok je v rozložení dvakrát");
+// Pořadí priorit (#788, spec #787): jeden seznam místo sloupců, každé id nejvýš jednou; chybějící blok doplní čtení.
+const dashboardOrderSchema = z
+  .array(z.enum(DASHBOARD_BLOCK_IDS))
+  .max(DASHBOARD_BLOCK_IDS.length)
+  .refine((order) => new Set(order).size === order.length, "Blok je v pořadí dvakrát");
 export const dashboardPrefsSchema = z
   .object({
     weather: dashboardToggle,
@@ -368,7 +373,9 @@ export const dashboardPrefsSchema = z
     noticeboard: dashboardToggle,
     sceneMode: z.enum(["animated", "static"]).nullable().optional(),
     simplifiedNoteDismissed: dashboardToggle,
+    // Starý formát dál platí pro offline frontu a starší klienty (#788)
     layout: dashboardLayoutSchema.nullable().optional(),
+    order: dashboardOrderSchema.nullable().optional(),
   })
   .strict();
 

@@ -102,3 +102,31 @@ describe("updateProfileSchema.dashboardPrefs.layout (#769)", () => {
     test(`rejects ${name}`, () => assert.equal(parse(layout).success, false));
   }
 });
+
+describe("updateProfileSchema.dashboardPrefs.order (#788)", () => {
+  const parse = (dashboardPrefs: unknown) => updateProfileSchema.safeParse({ dashboardPrefs });
+  const ALL = ["now", "important", "cabinScene", "sinceLast", "laterAndFree", "stayForecast", "noticeboard"];
+
+  test("accepts known blocks in any order, a partial or empty list and null, and keeps the order", () => {
+    assert.deepEqual(parse({ order: ["noticeboard", "now"] }).data?.dashboardPrefs, { order: ["noticeboard", "now"] });
+    assert.equal(parse({ order: [...ALL].reverse() }).success, true);
+    assert.equal(parse({ order: [] }).success, true);
+    assert.equal(parse({ order: null }).success, true);
+  });
+
+  test("still accepts the old layout, also next to an order and as null", () => {
+    assert.equal(parse({ layout: { left: ["now"], right: ["important"] } }).success, true);
+    assert.deepEqual(parse({ order: ALL, layout: null }).data?.dashboardPrefs, { order: ALL, layout: null });
+  });
+
+  const invalid: [string, unknown][] = [
+    ["an unknown block id", ["now", "weather"]],
+    ["a duplicate", ["now", "now"]],
+    ["more than 7 items", [...ALL, "now"]],
+    ["a string instead of a list", "now"],
+    ["an object instead of a list", { left: ["now"], right: [] }],
+  ];
+  for (const [name, order] of invalid) {
+    test(`rejects ${name}`, () => assert.equal(parse({ order }).success, false));
+  }
+});

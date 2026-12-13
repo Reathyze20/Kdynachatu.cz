@@ -13,7 +13,7 @@ import { setUploadsCookie } from "../../utils/uploadsCookie";
 import { sendEmailChangedNotice } from "../../utils/email";
 import { deleteUserAndRevokeSessions, revokeUserSessions, updateUserAndRevokeSessions } from "../../utils/sessionRevocation";
 import { disconnectUserSockets } from "../../utils/socket";
-import { mergeDashboardPrefs } from "../../utils/dashboardPrefs";
+import { mergeDashboardPrefs, presentDashboardPrefs } from "../../utils/dashboardPrefs";
 import type { DashboardPrefs, JwtPayload } from "../../types";
 
 const router = Router();
@@ -127,7 +127,7 @@ router.get("/me", protect, async (req: Request, res: Response) => {
       }
     });
     if (!user) return res.status(404).json({ message: "Uživatel nenalezen" });
-    res.json(user);
+    res.json({ ...user, dashboardPrefs: presentDashboardPrefs(user.dashboardPrefs) });
   } catch (error) {
     logger.error("USERS", "Get me error", { error: String(error) });
     res.status(500).json({ message: "Chyba." });
@@ -182,7 +182,7 @@ router.patch("/me", protect, validate(updateProfileSchema), async (req: Request,
       }
     }
 
-    res.json({ message: "Profil aktualizován.", user: updatedUser });
+    res.json({ message: "Profil aktualizován.", user: { ...updatedUser, dashboardPrefs: presentDashboardPrefs(updatedUser.dashboardPrefs) } });
   } catch (error) {
     logger.error("USERS", "Update me error", { error: String(error) });
     res.status(500).json({ message: "Chyba při updatu profilu." });
