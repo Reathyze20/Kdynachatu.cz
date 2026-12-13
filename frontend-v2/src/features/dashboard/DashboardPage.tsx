@@ -23,7 +23,8 @@ import { NoteSheet } from "./NoteSheet";
 import { EditableBlock, EditBar, EditColumn, EditOverviewButton, FloatingEditOverviewButton, HiddenBlocks, OverviewDnd } from "./EditOverview";
 import { useOverviewMove } from "./useOverviewMove";
 import type { Column } from "./overviewMove";
-import { ArrivalCard } from "./ArrivalCard";
+import { SituationStrip, type Situation } from "./SituationStrip";
+import { arrivalSituation } from "./situations";
 import { useArrival } from "./useArrival";
 import { useMediaQuery, WIDE_DESKTOP_QUERY } from "@/hooks/useMediaQuery";
 import { CabinToday } from "./CabinToday";
@@ -38,7 +39,7 @@ import { TwoColumnLayout } from "@/components/layout/TwoColumnLayout";
 import { Card } from "@/components/shared/Card";
 import { getLocalTodayIso } from "@/lib/dateUtils";
 import { motion } from "framer-motion";
-import { TriangleAlert } from "lucide-react";
+import { Snowflake, TriangleAlert } from "lucide-react";
 
 // ─── Skeletons ────────────────────────────────────────────────────────
 
@@ -234,6 +235,13 @@ export function DashboardPage() {
   });
   // Na desktopu je dnešek chaty v levém menu a hlavička jen pro čtečky (#338)
   const isDesktop = useMediaQuery(WIDE_DESKTOP_QUERY);
+  // Proužek situací (#790): pořadí podle závažnosti chyba → zazimování → příjezd
+  const situations = ([
+    manyFailed && { id: "error", icon: TriangleAlert, tone: "error", text: "Část přehledu se nepodařilo načíst", action: { label: "Zkusit znovu", onClick: retryFailed } },
+    cabinError && { id: "cabin-error", icon: TriangleAlert, tone: "error", text: "Nepodařilo se načíst nastavení chaty, některé karty nemusí fungovat.", action: { label: "Zkusit znovu", onClick: () => void cabinQuery.refetch() } },
+    isWinterized && { id: "winter", icon: Snowflake, tone: "info", text: "Chata je zazimovaná. Mrazové výstrahy a speciální režim jsou aktivní." },
+    arrival && arrivalSituation(arrival, shoppingQuery.data?.attention),
+  ] satisfies (Situation | false | null)[]).filter((s) => !!s);
   const tray = useTrayNudges(reservationsQuery.data, shoppingQuery.data);
   const nudges = <NudgeTray nudges={tray.nudges} onDismiss={tray.dismiss} />;
   // Důležité (#682): plyn a Došlo ★ jen tomu, komu je nenese „Visí na tobě“ (#274); bouřka z počasí, i když karta počasí není vidět
@@ -355,32 +363,7 @@ export function DashboardPage() {
           karta nahoře s „Upravit Přehled“ vpravo (#765). */}
       {pageHeader}
 
-      {/* Winter banner */}
-      {isWinterized && (
-        <div id="dashboard-winter-banner" className="winter-banner" data-testid="dashboard-winter-banner">
-          <div className="winter-banner-content">
-            <span className="winter-banner-icon">*</span>
-            <div className="winter-banner-text">
-              <strong>Chata je zazimovaná</strong>
-              <span>Mrazové výstrahy a speciální režim jsou aktivní</span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {manyFailed && (
-        <FeatureErrorFallback title="Část přehledu se nepodařilo načíst" error={failedQueries[0].error as Error} resetErrorBoundary={retryFailed} />
-      )}
-
-      {/* Cabin error banner */}
-      {cabinError && (
-        <div className="essential-warning-banner">
-          <TriangleAlert className="w-5 h-5 inline-block align-middle mr-2" aria-hidden="true" style={{ color: 'var(--status-warning)' }} />
-          <span>Nepodařilo se načíst nastavení chaty — některé widgety nemusí fungovat správně.</span>
-        </div>
-      )}
-
-      {arrival && <ArrivalCard arrival={arrival} supplies={shoppingQuery.data?.attention} />}
+      {!isDesktop && <SituationStrip situations={situations} />}
 
       {/* Visí na tobě a aktivační checklist jsou situační karty nad sloupci, mimo rozložení (#768) */}
       {nudges}
@@ -423,6 +406,8 @@ export function DashboardPage() {
     <div className="dashboard-frame">
       {/* Hotovo jen ukončí režim úprav, fokus se vrátí na Upravit */}
       {editing && <EditBar menuLabel={isDesktop ? "V levém menu:" : "V hlavičce Přehledu:"} onDone={() => { flushSync(() => setEditing(false)); editButton.current?.focus(); }} />}
+      {/* Na desktopu je proužek situací nad oběma sloupci (#790), na mobilu pod kartou dneška */}
+      {isDesktop && <SituationStrip situations={situations} className="mx-5 mt-2" />}
       {editing ? <OverviewDnd move={move}>{columns}</OverviewDnd> : columns}
       {editing && <HiddenBlocks ids={[...layout.left, ...layout.right].filter((id) => !shownWhileEditing(id))} layout={layout} />}
       {isDesktop && showEditButton && <FloatingEditOverviewButton ref={editButton} onClick={openEdit} />}
