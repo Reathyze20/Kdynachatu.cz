@@ -117,14 +117,14 @@ describe('Přehled: karta Počasí na pobyt', () => {
     responses.clear()
   })
 
-  // #768: Počasí na pobyt je ve výchozím rozložení v pravém sloupci, pod 1024 px ten leží pod levým (dashboard-stack)
-  it('cizí pobyt v okně ukáže v pravém sloupci pod levým se jménem a jen zbývajícími dny', async () => {
+  // #789 (spec #787 zrušil pravý sloupec pod 1024 px): pod 1024 px je jeden sloupec v pořadí priorit
+  it('cizí pobyt v okně ukáže v jediném sloupci se jménem a jen zbývajícími dny', async () => {
     mockOpenMeteo()
     renderOverview(reservations(active(stay('r-petr', 'Petr', '2030-05-30', '2030-06-03')), []))
 
     const card = await screen.findByRole('region', { name: 'Počasí na pobyt' })
-    expect(screen.getByRole('complementary', { name: 'Kontext chaty' })).toContainElement(card)
-    expect(screen.getByTestId('dashboard-stack').compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByTestId('dashboard-stack')).toContainElement(card)
+    expect(screen.queryByRole('complementary', { name: 'Kontext chaty' })).not.toBeInTheDocument()
     expect(card).toHaveTextContent('Pobyt: Petr · čt 30. 5. – po 3. 6.')
     expect(await within(card).findAllByRole('listitem')).toHaveLength(3)
   })

@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 
 // Fiktivní API: odpovědi nikdy nedorazí, Přehled zůstane ve stavu načítání (skeletony). Dorazí jen
@@ -16,7 +16,11 @@ vi.mock('@/context/AuthContext', () => ({
 }))
 
 describe('Přehled ve dvousloupcovém rozložení (#171, #172)', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  // #789 (spec #787): pod 1024 px je jeden sloupec, dva jsou jen od 1024 px; Nástěnka tu vychází do pravého
   it('karty jsou v hlavním sloupci a vzkaz v bočním panelu', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(min-width: 1024px)', addEventListener: vi.fn(), removeEventListener: vi.fn() }))
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={qc}>
@@ -28,7 +32,8 @@ describe('Přehled ve dvousloupcovém rozložení (#171, #172)', () => {
 
     const layout = screen.getByTestId('two-column-layout')
     expect(within(layout).getByTestId('dashboard-page')).toContainElement(screen.getByTestId('dashboard-stack'))
-    // #685: boční panel se vykreslí, až když má co ukázat (zapnutá Nástěnka z preferencí)
-    expect(await screen.findByRole('complementary', { name: 'Kontext chaty' })).toContainElement(screen.getByTestId('dashboard-handover-widget'))
+    // #685: Nástěnka se ukáže až s preferencemi; boční panel má od #789 hned Na chatě teď (2. karta jde vpravo)
+    const handover = await screen.findByTestId('dashboard-handover-widget')
+    expect(screen.getByRole('complementary', { name: 'Kontext chaty' })).toContainElement(handover)
   })
 })

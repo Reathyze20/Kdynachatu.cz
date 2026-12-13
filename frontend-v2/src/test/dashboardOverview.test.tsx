@@ -281,12 +281,13 @@ describe('Přehled: „Potom a volno“ (#273)', () => {
 })
 
 describe('Přehled: boční panel s lehkým kontextem (#172)', () => {
-  it('vzkaz je v bočním panelu, celá karta počasí na Přehledu není, bez dalšího pobytu karta příjezdu chybí', async () => {
+  // #789 (spec #787): pod 1024 px boční panel není, vzkaz je v jediném sloupci v pořadí priorit
+  it('vzkaz je v jediném sloupci, celá karta počasí na Přehledu není, bez dalšího pobytu karta příjezdu chybí', async () => {
     renderOverview(reservations())
 
-    const aside = await screen.findByRole('complementary', { name: 'Kontext chaty' })
     // #685 (spec #677): Nástěnka se ukáže až s načtenými preferencemi
-    expect(await within(aside).findByTestId('dashboard-handover-widget')).toBeInTheDocument()
+    expect(screen.getByTestId('dashboard-stack')).toContainElement(await screen.findByTestId('dashboard-handover-widget'))
+    expect(screen.queryByRole('complementary', { name: 'Kontext chaty' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('dashboard-weather-widget')).not.toBeInTheDocument()
     await screen.findByText('Chata zatím čeká')
     expect(screen.queryByRole('region', { name: 'Další příjezd' })).not.toBeInTheDocument()
@@ -1096,29 +1097,31 @@ describe('Přehled: výchozí minimum a bloky podle preferencí (#685)', () => {
 
   const onDesktop = () => vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(min-width: 1024px)', addEventListener: vi.fn(), removeEventListener: vi.fn() }))
 
-  it('desktop: Visí na tobě, Kdo jede a Důležité jsou v hlavním sloupci, zapnuté volitelné bloky v bočním', async () => {
+  // #789 (spec #787): sloupce skládá funkce rozdělení podle velikosti karet, ne uživatel; Visí na tobě je vždy první
+  it('desktop: výchozí pořadí rozdělí karty do dvou sloupců, Visí na tobě je první vlevo', async () => {
     onDesktop()
     try {
       await renderWithPrefs(ALL_BLOCKS)
       const main = screen.getByTestId('dashboard-page')
       expect(main).toContainElement(await screen.findByRole('region', { name: 'Visí na tobě' }))
-      expect(within(main).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Visí na tobě', 'Na chatě teď', 'Důležité'])
       const aside = screen.getByRole('complementary', { name: 'Kontext chaty' })
       // Akce v kraji je na desktopu v levém menu spolu s počasím (test „levé menu“ níž)
-      for (const [name, query] of Object.entries(OPTIONAL).filter(([name]) => name !== 'Akce v kraji')) {
-        await waitFor(() => expect(aside, name).toContainElement(query()))
-      }
+      for (const name of ['Od minule', 'Potom a volno', 'Nástěnka'] as const) await waitFor(() => expect(main, name).toContainElement(OPTIONAL[name]()))
+      for (const name of ['Scéna chaty', 'Předpověď na pobyt'] as const) await waitFor(() => expect(aside, name).toContainElement(OPTIONAL[name]()))
+      expect(within(main).getAllByRole('heading', { level: 2 }).map((h) => h.textContent).slice(0, 2)).toEqual(['Visí na tobě', 'Důležité'])
+      expect(aside).toContainElement(screen.getByRole('region', { name: 'Na chatě teď' }))
     } finally {
       vi.unstubAllGlobals()
     }
   })
 
-  it('desktop bez preferencí: boční sloupec se nevykreslí', async () => {
+  // #789 (spec #787): 2. karta jde vždy vpravo, boční sloupec proto má Na chatě teď i bez preferencí
+  it('desktop bez preferencí: Důležité vlevo, Na chatě teď vpravo', async () => {
     onDesktop()
     try {
       await renderWithPrefs(null)
       expect(screen.getByTestId('dashboard-page')).toContainElement(screen.getByRole('region', { name: 'Důležité' }))
-      expect(screen.queryByRole('complementary', { name: 'Kontext chaty' })).not.toBeInTheDocument()
+      expect(screen.getByRole('complementary', { name: 'Kontext chaty' })).toContainElement(screen.getByRole('region', { name: 'Na chatě teď' }))
     } finally {
       vi.unstubAllGlobals()
     }
@@ -1171,17 +1174,34 @@ describe('Přehled: bloky podle uloženého rozložení (#769)', () => {
   const ALL: Block[] = ['now', 'important', 'cabinScene', 'sinceLast', 'laterAndFree', 'stayForecast', 'noticeboard']
   const onDesktop = () => vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(min-width: 1024px)', addEventListener: vi.fn(), removeEventListener: vi.fn() }))
 
-  it('desktop: bloky jsou ve sloupcích a v pořadí z rozložení, situační karta zůstává nahoře', async () => {
+  // #789 (spec #787): uložené rozložení se převede na pořadí levý → pravý a sloupce pak skládá funkce rozdělení
+  it('desktop: uložené rozložení se převede na pořadí a karty rozdělí do sloupců podle velikosti, Visí na tobě je nahoře', async () => {
     onDesktop()
     try {
       await renderWithLayout(CUSTOM)
       const main = screen.getByTestId('dashboard-page')
       const aside = screen.getByRole('complementary', { name: 'Kontext chaty' })
-      expect(await order(ALL)).toEqual([...CUSTOM.left, ...CUSTOM.right])
-      for (const block of CUSTOM.left as Block[]) expect(main, block).toContainElement(BLOCK[block]())
-      for (const block of CUSTOM.right as Block[]) expect(aside, block).toContainElement(BLOCK[block]())
+      const left: Block[] = ['now', 'sinceLast', 'laterAndFree', 'cabinScene']
+      const right: Block[] = ['noticeboard', 'important', 'stayForecast']
+      expect(await order(ALL)).toEqual([...left, ...right])
+      for (const block of left) expect(main, block).toContainElement(BLOCK[block]())
+      for (const block of right) expect(aside, block).toContainElement(BLOCK[block]())
       const tray = await screen.findByRole('region', { name: 'Visí na tobě' })
       expect(tray.compareDocumentPosition(BLOCK.noticeboard()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('desktop: aktivační checklist správce je poslední kartou svého sloupce, mimo uložené pořadí (#789)', async () => {
+    onDesktop()
+    auth.isAdmin = true
+    responses.set('/dashboard/activation', { shouldShow: true, membersCount: 1, activeInviteCount: 0, reservationsCount: 0, shoppingListsCount: 0, completedCount: 1, totalCount: 4 })
+    try {
+      await renderWithLayout(null)
+      const checklist = await screen.findByTestId('dashboard-activation-widget')
+      await order(ALL)
+      expect(screen.getByTestId('dashboard-aside').lastElementChild).toBe(checklist)
     } finally {
       vi.unstubAllGlobals()
     }
