@@ -12,6 +12,7 @@ import type { AttentionItem, DashboardShoppingData } from "@/api/dashboard";
 import { inventoryApi, shoppingApi, type InventoryItem } from "@/api/shopping";
 import { DASHBOARD_SHOPPING_KEY, SHOPPING_KEY } from "@/features/shopping/hooks/useShoppingLists";
 import { INVENTORY_KEY } from "@/features/shopping/hooks/useInventory";
+import { pluralize } from "@/lib/format";
 import { handleMutationError } from "@/lib/mutationError";
 import { isNetworkError } from "@/lib/networkError";
 import { isQueuedOffline } from "@/lib/offlineQueue";
@@ -195,15 +196,14 @@ export function AttentionCard({ attention: { rows, more, all }, onOpenNote }: Pr
       <AttentionRows rows={rows} onOpenNote={onOpenNote} onPledge={pledge.mutate} />
       {more > 0 && (
         <Button variant="ghost" size="sm" className="self-start px-4 text-primary md:px-6" onClick={() => setAllOpen(true)}>
-          a další {more}
+          a {pluralize(more, "další", "další", "dalších")} {more}
           <ChevronRight aria-hidden="true" />
         </Button>
       )}
-      {allOpen && (
-        <Modal isOpen onClose={() => setAllOpen(false)} title="Důležité" maxWidth="max-w-xl">
-          <AttentionRows rows={all} onOpenNote={onOpenNote} onPledge={pledge.mutate} />
-        </Modal>
-      )}
+      <Modal isOpen={allOpen} onClose={() => setAllOpen(false)} title="Důležité" maxWidth="max-w-xl">
+        {/* Vzkaz se otevírá místo panelu, ne přes něj – dva dialogy na sobě by se zavíraly po jednom. */}
+        <AttentionRows rows={all} onOpenNote={() => { setAllOpen(false); onOpenNote(); }} onPledge={pledge.mutate} />
+      </Modal>
     </Card>
   );
 }

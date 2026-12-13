@@ -108,6 +108,23 @@ describe('Důležité: 3 řádky a „a další N“ (#791)', () => {
 
     await expectPanelClosesBackTo(link, 'Důležité')
   })
+
+  it('od pěti dalších skloňuje „a dalších N“', () => {
+    renderImportant('Toaleťák', 'Sirky', 'Sůl', 'Káva', 'Olej', 'Mouka', 'Rýže', 'Čaj')
+    expect(screen.getByRole('button', { name: 'a dalších 5' })).toBeInTheDocument()
+  })
+
+  it('vzkaz z panelu se otevře místo panelu, ne přes něj', async () => {
+    const onOpenNote = vi.fn()
+    const note = { text: 'Klíč je u sousedů.', author: 'Jana', updatedAt: new Date().toISOString() }
+    renderCard(<AttentionCard attention={buildAttention({ supplies: ['Toaleťák', 'Sirky', 'Sůl'].map(supply), note })} onOpenNote={onOpenNote} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'a další 1' }))
+    const panel = await screen.findByRole('dialog', { name: 'Důležité' })
+    await userEvent.click(within(panel).getByRole('button', { name: /Klíč je u sousedů/ }))
+    expect(onOpenNote).toHaveBeenCalledOnce()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
 })
 
 describe('Scéna chaty: pevná výška (#791)', () => {

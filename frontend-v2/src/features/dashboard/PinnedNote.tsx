@@ -138,12 +138,10 @@ export function PinnedNote({ note, author, updatedAt, onNoteUpdate }: Props) {
         </div>
       )}
 
-      {fullOpen && (
-        <Modal isOpen onClose={() => setFullOpen(false)} title="Vzkaz" maxWidth="max-w-xl">
-          <p className="m-0 whitespace-pre-wrap break-words text-body text-(--text-main)">{noteText}</p>
-          {author && updatedAt && <p className="mt-3 text-meta text-(--text-muted)">{author}, {formatLongDate(updatedAt)}</p>}
-        </Modal>
-      )}
+      <Modal isOpen={fullOpen} onClose={() => setFullOpen(false)} title="Vzkaz" maxWidth="max-w-xl">
+        <p className="m-0 whitespace-pre-wrap break-words text-body text-(--text-main)">{noteText}</p>
+        {author && updatedAt && <p className="mt-3 text-meta text-(--text-muted)">{author}, {formatLongDate(updatedAt)}</p>}
+      </Modal>
 
       <Modal
         isOpen={modalOpen}
