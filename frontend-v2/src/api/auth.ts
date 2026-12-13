@@ -34,7 +34,7 @@ export interface LogoutEverywhereResponse {
 // (Počasí zapnuté, ostatní bloky vypnuté, scéna animated). Zrcadlí src/types.ts.
 export type DashboardSceneMode = 'animated' | 'static'
 
-// Přesouvatelné bloky Přehledu a jejich pořadí ve dvou sloupcích (#769, spec #768). Zrcadlí src/types.ts.
+// Přesouvatelné bloky Přehledu (#769, spec #768) a jejich pořadí priorit (#788, spec #787). Zrcadlí src/types.ts.
 export type DashboardBlockId = 'now' | 'important' | 'cabinScene' | 'sinceLast' | 'laterAndFree' | 'stayForecast' | 'noticeboard'
 
 export interface DashboardLayout {
@@ -52,8 +52,13 @@ export interface DashboardPrefs {
   noticeboard?: boolean | null
   sceneMode?: DashboardSceneMode | null
   simplifiedNoteDismissed?: boolean | null
-  /** Ukládá se celé, null = výchozí rozložení. */
+  /** Starý formát ve dvou sloupcích (#769). Ukládá se celé, null = výchozí rozložení. */
   layout?: DashboardLayout | null
+  /**
+   * Pořadí priorit (#788, spec #787), ukládá se celé a má přednost před `layout`. GET ho vrací normalizované,
+   * jakmile si uživatel pořadí nastavil (i starým `layout`); chybí = výchozí pořadí.
+   */
+  order?: DashboardBlockId[] | null
 }
 
 // GET /users/me

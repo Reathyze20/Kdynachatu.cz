@@ -1,6 +1,14 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_DASHBOARD_LAYOUT, DEFAULT_DASHBOARD_PREFS, effectiveDashboardLayout, effectiveDashboardPrefs, mergeDashboardPrefs } from "./dashboardPrefs";
+import {
+  DEFAULT_DASHBOARD_LAYOUT,
+  DEFAULT_DASHBOARD_PREFS,
+  effectiveDashboardLayout,
+  effectiveDashboardOrder,
+  effectiveDashboardPrefs,
+  mergeDashboardPrefs,
+  presentDashboardPrefs,
+} from "./dashboardPrefs";
 
 describe("effectiveDashboardPrefs (#681)", () => {
   test("null and undefined give the defaults: weather on, other blocks off, animated scene, note not dismissed", () => {
@@ -118,5 +126,99 @@ describe("mergeDashboardPrefs with a layout (#769)", () => {
       layout: { left: ["noticeboard"], right: ["now"] },
     });
     assert.deepEqual(mergeDashboardPrefs(stored, { layout: null }), { weather: false });
+  });
+});
+
+describe("effectiveDashboardOrder (#788)", () => {
+  const DEFAULT = ["now", "important", "cabinScene", "sinceLast", "laterAndFree", "stayForecast", "noticeboard"];
+
+  test("without a stored order or layout, the default order: today's mobile order", () => {
+    for (const stored of [null, undefined, "order", [], { weather: false }, { order: null }, { order: "now" }, { layout: null }]) {
+      assert.deepEqual(effectiveDashboardOrder(stored as never), DEFAULT);
+    }
+  });
+
+  test("a complete stored order is returned as stored", () => {
+    const order = ["noticeboard", "stayForecast", "now", "cabinScene", "important", "laterAndFree", "sinceLast"] as const;
+    assert.deepEqual(effectiveDashboardOrder({ order: [...order] }), order);
+  });
+
+  test("unknown ids and duplicates are dropped, the first occurrence wins", () => {
+    assert.deepEqual(
+      effectiveDashboardOrder({ order: ["noticeboard", "quickLinks", "now", "noticeboard", 7, "important", "cabinScene", "sinceLast", "laterAndFree", "stayForecast"] } as never),
+      ["noticeboard", "now", "important", "cabinScene", "sinceLast", "laterAndFree", "stayForecast"],
+    );
+  });
+
+  test("a missing block goes back to its default position", () => {
+    assert.deepEqual(effectiveDashboardOrder({ order: ["noticeboard", "now"] }), [
+      "noticeboard", "important", "cabinScene", "sinceLast", "laterAndFree", "stayForecast", "now",
+    ]);
+    assert.deepEqual(effectiveDashboardOrder({ order: ["important", "laterAndFree", "noticeboard"] }), [
+      "now", "important", "cabinScene", "sinceLast", "laterAndFree", "stayForecast", "noticeboard",
+    ]);
+    assert.deepEqual(effectiveDashboardOrder({ order: [] }), DEFAULT);
+  });
+
+  test("without an order, a stored two-column layout becomes left column then right column", () => {
+    const layout = { left: ["noticeboard", "now", "cabinScene"], right: ["stayForecast", "important", "sinceLast", "laterAndFree"] };
+    assert.deepEqual(effectiveDashboardOrder({ layout } as never), [
+      "noticeboard", "now", "cabinScene", "stayForecast", "important", "sinceLast", "laterAndFree",
+    ]);
+  });
+
+  test("an incomplete layout is read the way the overview shows it today, missing blocks in their default column", () => {
+    assert.deepEqual(effectiveDashboardOrder({ layout: { left: ["noticeboard"], right: ["now"] } } as never), [
+      "noticeboard", "important", "cabinScene", "sinceLast", "laterAndFree", "stayForecast", "now",
+    ]);
+  });
+
+  test("a stored order wins over a stored layout", () => {
+    const order = ["stayForecast", "now", "important", "cabinScene", "sinceLast", "laterAndFree", "noticeboard"];
+    assert.deepEqual(effectiveDashboardOrder({ order, layout: { left: ["noticeboard"], right: ["now"] } } as never), order);
+  });
+});
+
+describe("mergeDashboardPrefs with an order (#788)", () => {
+  const order = ["noticeboard", "now", "important", "cabinScene", "sinceLast", "laterAndFree", "stayForecast"] as const;
+
+  test("a new order replaces the stored one as a whole, null removes it", () => {
+    const stored = { weather: false, order: ["now", "important"] } as never;
+    assert.deepEqual(mergeDashboardPrefs(stored, { order: [...order] }), { weather: false, order });
+    assert.deepEqual(mergeDashboardPrefs(stored, { order: null }), { weather: false });
+  });
+
+  test("the new client sends order with layout: null, so the old format disappears", () => {
+    const stored = { layout: { left: ["now"], right: ["important"] } } as never;
+    assert.deepEqual(mergeDashboardPrefs(stored, { order: [...order], layout: null }), { order });
+  });
+
+  test("a layout from an older client without an order replaces the stored order, so its change is not lost", () => {
+    const stored = { weather: false, order: [...order] } as never;
+    const layout = { left: ["important"], right: ["now"] } as const;
+    assert.deepEqual(mergeDashboardPrefs(stored, { layout: { left: [...layout.left], right: [...layout.right] } }), { weather: false, layout });
+    // Změna, která na pořadí nesahá, uložené pořadí nechá
+    assert.deepEqual(mergeDashboardPrefs(stored, { cabinScene: true }), { weather: false, order, cabinScene: true });
+  });
+});
+
+describe("presentDashboardPrefs (#788)", () => {
+  test("a user who never set anything stays null and preferences without an order or layout stay as stored", () => {
+    assert.equal(presentDashboardPrefs(null), null);
+    assert.equal(presentDashboardPrefs("weather"), null);
+    assert.deepEqual(presentDashboardPrefs({ weather: false, sceneMode: "static" }), { weather: false, sceneMode: "static" });
+  });
+
+  test("with a stored order or layout, the normalized order is added and the rest stays as stored", () => {
+    const layout = { left: ["important"], right: ["now"] };
+    assert.deepEqual(presentDashboardPrefs({ weather: false, layout }), {
+      weather: false,
+      layout,
+      order: ["important", "cabinScene", "sinceLast", "laterAndFree", "stayForecast", "noticeboard", "now"],
+    });
+    assert.deepEqual(presentDashboardPrefs({ sceneMode: "static", order: ["noticeboard", "now", "noticeboard"] }), {
+      sceneMode: "static",
+      order: ["noticeboard", "important", "cabinScene", "sinceLast", "laterAndFree", "stayForecast", "now"],
+    });
   });
 });

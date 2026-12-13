@@ -166,8 +166,12 @@ const schemas: Record<string, JsonSchema> = {
       simplifiedNoteDismissed: { type: "boolean", nullable: true, description: "Jednorazova poznamka o zjednoduseni Prehledu je zavrena" },
       layout: {
         type: "object", nullable: true, additionalProperties: false, required: ["left", "right"],
-        description: "Poradi presouvatelnych bloku ve dvou sloupcich (#769). Uklada se cele, null = vychozi (left: now, important; right: cabinScene, sinceLast, laterAndFree, stayForecast, noticeboard). Id nejvys jednou v obou sloupcich, jinak 400. Chybejici blok klient vykresli na vychozim miste.",
+        description: "Stary format poradi ve dvou sloupcich (#769), nahrazuje ho order (#788). Uklada se cele, null = vychozi (left: now, important; right: cabinScene, sinceLast, laterAndFree, stayForecast, noticeboard). Id nejvys jednou v obou sloupcich, jinak 400. Chybejici blok klient vykresli na vychozim miste.",
         properties: { left: dashboardBlockColumn, right: dashboardBlockColumn },
+      },
+      order: {
+        ...dashboardBlockColumn, nullable: true,
+        description: "Poradi priorit presouvatelnych bloku (#788). Uklada se cele a ma prednost pred layout; null = vychozi (now, important, cabinScene, sinceLast, laterAndFree, stayForecast, noticeboard). Id nejvys jednou, jinak 400. Klient pri ulozeni posila order spolu s layout: null. PATCH s layout bez order smaze ulozene order. GET a PATCH ho vraci normalizovane (neznama id a duplicity zahozene, chybejici blok na vychozi pozici), jakmile je ulozeny order nebo layout; bez order se layout prevede jako [...left, ...right].",
       },
     },
   },
