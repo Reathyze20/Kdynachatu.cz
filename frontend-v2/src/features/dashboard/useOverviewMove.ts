@@ -76,7 +76,7 @@ export function useOverviewMove(order: DashboardBlockId[], visible: (id: Dashboa
   };
   const dnd: DndContextProps = {
     sensors,
-    collisionDetection: closestCorners, // doporučení @dnd-kit pro víc sloupců, najde i prázdný sloupec
+    collisionDetection: closestCorners, // sloupcová logika z #771, úklid na jeden seznam je navazující krok #789
     accessibility: { announcements, screenReaderInstructions },
     onDragStart: ({ active }) => setDrag({ id: active.id as DashboardBlockId, layout: current }),
     // Do druhého sloupce blok přejde už během tažení, ať je vidět, kam dopadne; v rámci sloupce řadí @dnd-kit sám

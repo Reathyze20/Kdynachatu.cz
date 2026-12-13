@@ -5,7 +5,7 @@
 import type { DashboardBlockId } from "@/api/auth";
 
 /** Karta Přehledu ve sloupcích: přesouvatelné bloky, Visí na tobě (vždy první) a aktivační checklist správce (vždy poslední). */
-export type OverviewCard = DashboardBlockId | "hanging" | "activation";
+export type OverviewCard = DashboardBlockId | "nudges" | "activation";
 
 const SMALL = 1;
 const MEDIUM = 2;
@@ -13,7 +13,7 @@ const LARGE = 3;
 
 /** Relativní velikost karet. Odhad, doladí se při ruční kontrole na cílových obrazovkách (spec #787). */
 export const CARD_SIZES: Readonly<Record<OverviewCard, number>> = {
-  hanging: SMALL,
+  nudges: SMALL,
   now: MEDIUM,
   important: MEDIUM,
   cabinScene: LARGE,

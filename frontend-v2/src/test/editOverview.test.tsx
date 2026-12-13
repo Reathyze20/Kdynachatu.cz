@@ -282,6 +282,7 @@ describe('přesouvání bloků v režimu úprav (#771)', () => {
   const order = () => screen.getAllByRole('button', { name: /^Přesunout blok / }).map((handle) => handle.getAttribute('aria-label')?.replace('Přesunout blok ', ''))
   const button = (name: string) => screen.getByRole('button', { name })
 
+  // #789 (spec #787): dřív „i přes hranici sloupců“ s uložením `layout`; teď jeden seznam a `order`
   it('šipka posune blok, uloží pořadí hned, oznámí přesun a drží fokus', async () => {
     setApi({ noticeboard: true })
     renderOverview()
@@ -316,6 +317,7 @@ describe('přesouvání bloků v režimu úprav (#771)', () => {
     await waitFor(() => expect(order()[0]).toBe('Na chatě teď'))
   })
 
+  // #789 (spec #787): prázdný sloupec s „Přetáhni sem blok“ zmizel se sloupci v režimu úprav
   it('úchyt jde ovládat klávesnicí s českými pokyny a oznámeními', async () => {
     setApi(null)
     renderOverview()
