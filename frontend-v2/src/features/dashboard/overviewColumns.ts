@@ -24,20 +24,11 @@ export const CARD_SIZES: Readonly<Record<OverviewCard, number>> = {
   activation: LARGE,
 };
 
-/** Každá karta jde do sloupce s menším součtem velikostí, při shodě vlevo (1. karta tedy vlevo, 2. vpravo). */
+/** Karty jdou podle priority shora do levého (širšího) sloupce, dokud nemá aspoň polovinu součtu velikostí; zbytek vpravo ve stejném pořadí. */
 export function splitColumns<T>(cards: readonly T[], sizeOf: (card: T) => number): { left: T[]; right: T[] } {
-  const left: T[] = [];
-  const right: T[] = [];
+  const total = cards.reduce((sum, card) => sum + sizeOf(card), 0);
   let leftSize = 0;
-  let rightSize = 0;
-  for (const card of cards) {
-    if (leftSize <= rightSize) {
-      left.push(card);
-      leftSize += sizeOf(card);
-    } else {
-      right.push(card);
-      rightSize += sizeOf(card);
-    }
-  }
-  return { left, right };
+  let cut = 0;
+  while (cut < cards.length && leftSize * 2 < total) leftSize += sizeOf(cards[cut++]);
+  return { left: cards.slice(0, cut), right: cards.slice(cut) };
 }

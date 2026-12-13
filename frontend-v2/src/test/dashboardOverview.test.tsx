@@ -1097,7 +1097,8 @@ describe('Přehled: výchozí minimum a bloky podle preferencí (#685)', () => {
 
   const onDesktop = () => vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(min-width: 1024px)', addEventListener: vi.fn(), removeEventListener: vi.fn() }))
 
-  // #789 (spec #787): sloupce skládá funkce rozdělení podle velikosti karet, ne uživatel; Visí na tobě je vždy první
+  // #789 (spec #787): sloupce skládá funkce rozdělení podle velikosti karet, ne uživatel; Visí na tobě je vždy první.
+  // Vlevo jde začátek pořadí, dokud levý sloupec nemá aspoň polovinu (součet 15: Visí 1, Na chatě teď 2, Důležité 2, Scéna 3).
   it('desktop: výchozí pořadí rozdělí karty do dvou sloupců, Visí na tobě je první vlevo', async () => {
     onDesktop()
     try {
@@ -1106,22 +1107,22 @@ describe('Přehled: výchozí minimum a bloky podle preferencí (#685)', () => {
       expect(main).toContainElement(await screen.findByRole('region', { name: 'Visí na tobě' }))
       const aside = screen.getByRole('complementary', { name: 'Kontext chaty' })
       // Akce v kraji je na desktopu v levém menu spolu s počasím (test „levé menu“ níž)
-      for (const name of ['Od minule', 'Potom a volno', 'Nástěnka'] as const) await waitFor(() => expect(main, name).toContainElement(OPTIONAL[name]()))
-      for (const name of ['Scéna chaty', 'Předpověď na pobyt'] as const) await waitFor(() => expect(aside, name).toContainElement(OPTIONAL[name]()))
-      expect(within(main).getAllByRole('heading', { level: 2 }).map((h) => h.textContent).slice(0, 2)).toEqual(['Visí na tobě', 'Důležité'])
-      expect(aside).toContainElement(screen.getByRole('region', { name: 'Na chatě teď' }))
+      await waitFor(() => expect(main, 'Scéna chaty').toContainElement(OPTIONAL['Scéna chaty']()))
+      for (const name of ['Od minule', 'Potom a volno', 'Předpověď na pobyt', 'Nástěnka'] as const) await waitFor(() => expect(aside, name).toContainElement(OPTIONAL[name]()))
+      expect(main).toContainElement(screen.getByRole('region', { name: 'Na chatě teď' }))
+      expect(main).toContainElement(screen.getByRole('region', { name: 'Důležité' }))
     } finally {
       vi.unstubAllGlobals()
     }
   })
 
-  // #789 (spec #787): 2. karta jde vždy vpravo, boční sloupec proto má Na chatě teď i bez preferencí
-  it('desktop bez preferencí: Důležité vlevo, Na chatě teď vpravo', async () => {
+  // #789: bez preferencí jsou jen Visí na tobě (1), Na chatě teď (2) a Důležité (2); polovinu 2,5 překročí Na chatě teď
+  it('desktop bez preferencí: Na chatě teď vlevo, Důležité vpravo', async () => {
     onDesktop()
     try {
       await renderWithPrefs(null)
-      expect(screen.getByTestId('dashboard-page')).toContainElement(screen.getByRole('region', { name: 'Důležité' }))
-      expect(screen.getByRole('complementary', { name: 'Kontext chaty' })).toContainElement(screen.getByRole('region', { name: 'Na chatě teď' }))
+      expect(screen.getByTestId('dashboard-page')).toContainElement(screen.getByRole('region', { name: 'Na chatě teď' }))
+      expect(screen.getByRole('complementary', { name: 'Kontext chaty' })).toContainElement(screen.getByRole('region', { name: 'Důležité' }))
     } finally {
       vi.unstubAllGlobals()
     }
@@ -1181,8 +1182,10 @@ describe('Přehled: bloky podle uloženého rozložení (#769)', () => {
       await renderWithLayout(CUSTOM)
       const main = screen.getByTestId('dashboard-page')
       const aside = screen.getByRole('complementary', { name: 'Kontext chaty' })
-      const left: Block[] = ['now', 'sinceLast', 'laterAndFree', 'cabinScene']
-      const right: Block[] = ['noticeboard', 'important', 'stayForecast']
+      // Převod levý → pravý: Nástěnka, Na chatě teď, Důležité, Od minule, … Vlevo jde začátek pořadí do poloviny součtu 15
+      // (Visí 1 + Nástěnka 2 + Na chatě teď 2 + Důležité 2 + Od minule 1 = 8), takže DOM drží pořadí priorit.
+      const left: Block[] = ['noticeboard', 'now', 'important', 'sinceLast']
+      const right: Block[] = ['laterAndFree', 'stayForecast', 'cabinScene']
       expect(await order(ALL)).toEqual([...left, ...right])
       for (const block of left) expect(main, block).toContainElement(BLOCK[block]())
       for (const block of right) expect(aside, block).toContainElement(BLOCK[block]())

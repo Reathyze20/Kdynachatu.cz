@@ -361,7 +361,7 @@ export function DashboardPage() {
     </motion.div>
   ) : null);
   // Karty v pořadí priorit (#789): Visí na tobě vždy první, aktivační checklist správce poslední, oba mimo uložené pořadí.
-  // Do sloupců se rozdělí podle zapnutých bloků, ne podle dat, ať karty po načtení dat nepřeskakují mezi sloupci.
+  // Začátek pořadí jde do hlavního sloupce, zbytek do bočního; dělí se podle zapnutých bloků, ne podle dat, ať karty nepřeskakují.
   const cardNodes: Record<OverviewCard, ReactNode> = { ...blockNodes, nudges, activation };
   const cards: OverviewCard[] = ["nudges", ...savedOrder.filter(enabled), ...(activation ? ["activation" as const] : [])];
   const split = isDesktop ? splitColumns(cards, (card) => CARD_SIZES[card]) : { left: cards, right: [] };
