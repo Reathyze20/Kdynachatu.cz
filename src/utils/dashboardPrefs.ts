@@ -72,6 +72,18 @@ export const DEFAULT_DASHBOARD_LAYOUT: Readonly<DashboardLayout> = Object.freeze
 
 const isBlockId = (value: unknown): value is DashboardBlockId => (DASHBOARD_BLOCK_IDS as readonly unknown[]).includes(value);
 
+/** Nechá jen známá id, každé poprvé; `seen` si je pamatuje (u rozložení přes oba sloupce). */
+const keepFirstKnown = (ids: unknown[], seen: Set<DashboardBlockId>): DashboardBlockId[] =>
+  ids.filter((id): id is DashboardBlockId => isBlockId(id) && !seen.has(id) && !!seen.add(id));
+
+/** Chybějící výchozí blok vloží na jeho výchozí pozici, nebo na konec, když je seznam kratší. */
+function insertMissing(ids: DashboardBlockId[], defaults: readonly DashboardBlockId[], seen: Set<DashboardBlockId>): DashboardBlockId[] {
+  defaults.forEach((id, index) => {
+    if (!seen.has(id)) ids.splice(index, 0, id);
+  });
+  return ids;
+}
+
 /**
  * Uložené rozložení po normalizaci: neznámá id a duplicity zahodí (platí první výskyt), chybějící blok
  * vrátí do jeho výchozího sloupce na výchozí pozici (nebo na konec, když je sloupec kratší). Chybějící nebo neplatné = výchozí.
@@ -82,19 +94,13 @@ export function effectiveDashboardLayout(stored: DashboardPrefs | null | undefin
     return { left: [...DEFAULT_DASHBOARD_LAYOUT.left], right: [...DEFAULT_DASHBOARD_LAYOUT.right] };
   }
   const seen = new Set<DashboardBlockId>();
-  // Známé id projde jen poprvé (seen.add si ho zapamatuje)
-  const keep = (ids: unknown[]) => ids.filter((id): id is DashboardBlockId => isBlockId(id) && !seen.has(id) && !!seen.add(id));
-  const result: DashboardLayout = { left: keep(layout.left), right: keep(layout.right) };
-  for (const side of ["left", "right"] as const) {
-    DEFAULT_DASHBOARD_LAYOUT[side].forEach((id, index) => {
-      if (!seen.has(id)) result[side].splice(index, 0, id);
-    });
-  }
-  return result;
+  const left = keepFirstKnown(layout.left, seen);
+  const right = keepFirstKnown(layout.right, seen);
+  return { left: insertMissing(left, DEFAULT_DASHBOARD_LAYOUT.left, seen), right: insertMissing(right, DEFAULT_DASHBOARD_LAYOUT.right, seen) };
 }
 
 /** Výchozí pořadí priorit = dnešní mobilní pořadí (#788, spec #787). */
-export const DEFAULT_DASHBOARD_ORDER: readonly DashboardBlockId[] = Object.freeze([...DASHBOARD_BLOCK_IDS]);
+const DEFAULT_DASHBOARD_ORDER: readonly DashboardBlockId[] = DASHBOARD_BLOCK_IDS;
 
 /**
  * Uložené pořadí priorit po normalizaci (#788): neznámá id a duplicity zahodí (platí první výskyt), chybějící blok
@@ -109,11 +115,7 @@ export function effectiveDashboardOrder(stored: DashboardPrefs | null | undefine
     return [...left, ...right];
   }
   const seen = new Set<DashboardBlockId>();
-  const result = order.filter((id): id is DashboardBlockId => isBlockId(id) && !seen.has(id) && !!seen.add(id));
-  DEFAULT_DASHBOARD_ORDER.forEach((id, index) => {
-    if (!seen.has(id)) result.splice(index, 0, id);
-  });
-  return result;
+  return insertMissing(keepFirstKnown(order, seen), DEFAULT_DASHBOARD_ORDER, seen);
 }
 
 /**
