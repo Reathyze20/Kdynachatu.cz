@@ -308,7 +308,8 @@ describe('Přehled: „Důležité“ (#682)', () => {
   const important = () => screen.findByRole('region', { name: 'Důležité' })
   const rowTexts = (card: HTMLElement) => within(card).getAllByRole('listitem').map((r) => r.textContent)
 
-  it('řádky jdou v pořadí bouřka → plyn a závada → Došlo ★, ukážou se tři a „+N dalších“ do Zásob', async () => {
+  // #791 (spec #787): místo odkazu „+N dalších“ do Zásob otevře „a další N“ panel se všemi řádky
+  it('řádky jdou v pořadí bouřka → plyn a závada → Došlo ★, ukážou se tři a „a další N“', async () => {
     weather.current = STORM
     // Plyn ukáže Důležité, když ho „Visí na tobě“ nenese (výzvu člověk skryl)
     localStorage.setItem('dismissedNudges:Eva', JSON.stringify(['gas-empty-2026-12-03']))
@@ -316,7 +317,7 @@ describe('Přehled: „Důležité“ (#682)', () => {
 
     const card = await important()
     await waitFor(() => expect(rowTexts(card)).toEqual(['VýstrahaZítra: Bouřka', 'DošloPlynová bomba', 'ZávadaKape kohoutek · Petr 15. 11.']))
-    expect(within(card).getByRole('link', { name: '+ 2 další' })).toHaveAttribute('href', '/shopping?view=pantry')
+    expect(within(card).getByRole('button', { name: 'a další 2' })).toBeInTheDocument()
   })
 
   it('Dochází a položky bez ★ se neukážou, Došlo ★ s „Koupím já“ ano', async () => {

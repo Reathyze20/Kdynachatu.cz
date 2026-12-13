@@ -1,25 +1,26 @@
 /**
  * AttentionCard — „Důležité“ na Přehledu (#682, dřív „Potřebuje pozornost“ #275), tichý tón s ikonou a štítkem.
  * Nejvýš tři řádky se stavem slovem, u zásob „Koupím já“ = slib „Přivezu z domova“ s mým jménem
- * (#167) s toastem „Zpět“ (#511), u věci, kterou slíbil někdo jiný, „Koupí: <jméno>“ (#683), u víc věcí souhrn do Zásob. Nahoře „Zkopírovat pro WhatsApp“ zkopíruje celý seznam (#264).
+ * (#167) s toastem „Zpět“ (#511), u věci, kterou slíbil někdo jiný, „Koupí: <jméno>“ (#683). Víc věcí karta nenatáhne:
+ * „a další N“ otevře panel se všemi (#791, spec #787). Nahoře „Zkopírovat pro WhatsApp“ zkopíruje celý seznam (#264).
  * Když nic nepotřebuje pozornost, karta se nevykreslí.
  */
-import { useId } from "react";
-import { Link } from "react-router-dom";
+import { useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, CloudLightning, Flame, Star, StickyNote, Wrench, type LucideIcon } from "lucide-react";
 import type { AttentionItem, DashboardShoppingData } from "@/api/dashboard";
 import { inventoryApi, shoppingApi, type InventoryItem } from "@/api/shopping";
 import { DASHBOARD_SHOPPING_KEY, SHOPPING_KEY } from "@/features/shopping/hooks/useShoppingLists";
 import { INVENTORY_KEY } from "@/features/shopping/hooks/useInventory";
+import { pluralize } from "@/lib/format";
 import { handleMutationError } from "@/lib/mutationError";
 import { isNetworkError } from "@/lib/networkError";
 import { isQueuedOffline } from "@/lib/offlineQueue";
-import { pluralize } from "@/lib/format";
 import { showToast } from "@/lib/toast";
 import { whatsAppMessage } from "@/lib/whatsapp";
 import { CopyForWhatsAppButton } from "@/components/shared/CopyForWhatsAppButton";
 import { Card } from "@/components/shared/Card";
+import { Modal } from "@/components/shared/Modal";
 import { ListRow, listRowLinkClass } from "@/components/shared/ListRow";
 import { Button } from "@/components/ui/button";
 import { attentionKey, attentionWhatsApp, type Attention, type AttentionRow, type AttentionTone } from "./attention";
@@ -147,9 +148,43 @@ interface Props {
   onOpenNote: () => void;
 }
 
+/** Řádky Důležité: na kartě první tři, v panelu všechny. */
+function AttentionRows({ rows, onOpenNote, onPledge }: { rows: AttentionRow[]; onOpenNote: () => void; onPledge: (item: AttentionItem) => void }) {
+  return (
+    <ul className="m-0 list-none divide-y divide-rule-soft p-0">
+      {rows.map((row) =>
+        row.kind === "note" ? (
+          <li key={row.key}>
+            <button type="button" className={listRowLinkClass} onClick={onOpenNote}>
+              <span className="min-w-0 flex-1 py-2"><RowContent row={row} /></span>
+            </button>
+          </li>
+        ) : (
+          <ListRow
+            as="li"
+            key={row.key}
+            action={
+              row.kind === "supply" ? (
+                <Button variant="secondary" size="sm" aria-label={`Koupím já: ${row.text}`} onClick={() => onPledge(row.item)}>
+                  Koupím já
+                </Button>
+              ) : row.kind === "claimed" ? (
+                <span className="text-meta text-(--text-muted)">Koupí: {row.buyer}</span>
+              ) : undefined
+            }
+          >
+            <RowContent row={row} />
+          </ListRow>
+        ),
+      )}
+    </ul>
+  );
+}
+
 export function AttentionCard({ attention: { rows, more, all }, onOpenNote }: Props) {
   const headingId = useId();
   const pledge = usePledge();
+  const [allOpen, setAllOpen] = useState(false);
   if (all.length === 0) return null;
 
   return (
@@ -158,39 +193,17 @@ export function AttentionCard({ attention: { rows, more, all }, onOpenNote }: Pr
         <h2 id={headingId} className="m-0 text-card-title text-(--text-main)">Důležité</h2>
         <CopyForWhatsAppButton text={whatsAppMessage(attentionWhatsApp(all), "/shopping")} />
       </div>
-      <ul className="m-0 list-none divide-y divide-rule-soft p-0">
-        {rows.map((row) =>
-          row.kind === "note" ? (
-            <li key={row.key}>
-              <button type="button" className={listRowLinkClass} onClick={onOpenNote}>
-                <span className="min-w-0 flex-1 py-2"><RowContent row={row} /></span>
-              </button>
-            </li>
-          ) : (
-            <ListRow
-              as="li"
-              key={row.key}
-              action={
-                row.kind === "supply" ? (
-                  <Button variant="secondary" size="sm" aria-label={`Koupím já: ${row.text}`} onClick={() => pledge.mutate(row.item)}>
-                    Koupím já
-                  </Button>
-                ) : row.kind === "claimed" ? (
-                  <span className="text-meta text-(--text-muted)">Koupí: {row.buyer}</span>
-                ) : undefined
-              }
-            >
-              <RowContent row={row} />
-            </ListRow>
-          ),
-        )}
-      </ul>
+      <AttentionRows rows={rows} onOpenNote={onOpenNote} onPledge={pledge.mutate} />
       {more > 0 && (
-        <Link to="/shopping?view=pantry" className="flex min-h-(--touch-target-min) items-center gap-1 self-start px-4 text-meta font-semibold text-primary md:px-6">
-          + {more} {pluralize(more, "další", "další", "dalších")}
-          <ChevronRight className="size-4" aria-hidden="true" />
-        </Link>
+        <Button variant="ghost" size="sm" className="self-start px-4 text-primary md:px-6" onClick={() => setAllOpen(true)}>
+          a {pluralize(more, "další", "další", "dalších")} {more}
+          <ChevronRight aria-hidden="true" />
+        </Button>
       )}
+      <Modal isOpen={allOpen} onClose={() => setAllOpen(false)} title="Důležité" maxWidth="max-w-xl">
+        {/* Vzkaz se otevírá místo panelu, ne přes něj – dva dialogy na sobě by se zavíraly po jednom. */}
+        <AttentionRows rows={all} onOpenNote={() => { setAllOpen(false); onOpenNote(); }} onPledge={pledge.mutate} />
+      </Modal>
     </Card>
   );
 }
